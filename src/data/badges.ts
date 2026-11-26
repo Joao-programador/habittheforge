@@ -100,6 +100,27 @@ export const BADGE_DEFS: Record<string, BadgeDef> = {
     icon: Award,
     color: "#06b6d4",
   },
+  anti_first_win: {
+    key: "anti_first_win",
+    name: "Escudo Erguido",
+    description: "Passou o primeiro dia invicto em um anti-hábito.",
+    icon: ShieldCheck,
+    color: "#10b981",
+  },
+  anti_streak_7: {
+    key: "anti_streak_7",
+    name: "Monk Mode 7d",
+    description: "7 dias seguidos sem recair em um anti-hábito.",
+    icon: Flame,
+    color: "#059669",
+  },
+  anti_streak_30: {
+    key: "anti_streak_30",
+    name: "Blindagem 30d",
+    description: "30 dias seguidos invicto. Controle absoluto sobre seus impulsos.",
+    icon: Crown,
+    color: "#14b8a6",
+  },
 };
 
 export const BADGE_LIST = Object.values(BADGE_DEFS);

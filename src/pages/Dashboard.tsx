@@ -4,6 +4,7 @@ import { ptBR } from "date-fns/locale";
 import { AppLayout } from "@/components/AppLayout";
 import { WojakStatusBanner } from "@/components/WojakStatusBanner";
 import { DailyHabitsCard } from "@/components/daily/DailyHabitsCard";
+import { DailyAntiHabitsBanner } from "@/components/daily/DailyAntiHabitsBanner";
 import { DailyWaterCard } from "@/components/daily/DailyWaterCard";
 import { DailyTodosCard } from "@/components/daily/DailyTodosCard";
 import { DailyJournalCard } from "@/components/daily/DailyJournalCard";
@@ -145,6 +146,7 @@ export default function Dashboard() {
           {/* Coluna Esquerda: Hábitos de Hoje (7 colunas) */}
           <div className={cn("lg:col-span-7 space-y-4 sm:space-y-5", mobileSection !== "protocol" && "hidden lg:block")}>
             <DailyHabitsCard selectedDate={selectedDate} />
+            <DailyAntiHabitsBanner selectedDate={selectedDate} />
           </div>
 
           {/* Coluna Direita: Hidratação 3D, To-Do do Dia e Diário Rápido (5 colunas) */}

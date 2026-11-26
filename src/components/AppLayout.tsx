@@ -16,6 +16,8 @@ const ROUTE_TITLES: Record<string, string> = {
   "/settings": "Configurações",
 };
 
+import { AntiHabitsHeaderButton } from "@/components/AntiHabitsHeaderButton";
+
 export function AppLayout({ children }: { children: ReactNode }) {
   useBadgeWatcher();
   const { pathname } = useLocation();
@@ -27,12 +29,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <WojakCompanionWidget />
         <AppSidebar />
         <div className="flex-1 flex flex-col min-w-0 overflow-x-hidden">
-          <header className="hidden md:flex h-14 border-b border-border/40 items-center px-3 sticky top-0 z-30 bg-background/70 backdrop-blur-xl">
+          <header className="hidden md:flex h-14 border-b border-border/40 items-center justify-between px-3 pr-4 sticky top-0 z-30 bg-background/70 backdrop-blur-xl">
             <SidebarTrigger className="h-9 w-9" />
+            <AntiHabitsHeaderButton variant="desktop" />
           </header>
 
           <header className="md:hidden pt-[env(safe-area-inset-top)] border-b border-border/30 bg-background/80 backdrop-blur-md">
-            <div className="h-12 px-4 flex items-center justify-between">
+            <div className="h-12 px-4 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <img
                   src="/assets/logo.png"
@@ -43,9 +46,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   ASCEND
                 </span>
               </div>
-              <span className="text-xs font-mono text-muted-foreground">
-                {pageTitle}
-              </span>
+              <div className="flex items-center gap-2">
+                <AntiHabitsHeaderButton variant="mobile" />
+                <span className="text-xs font-mono text-muted-foreground">
+                  {pageTitle}
+                </span>
+              </div>
             </div>
           </header>
 

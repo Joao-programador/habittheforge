@@ -4,6 +4,8 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SettingsProvider } from "@/context/SettingsContext";
+import { AntiHabitsProvider } from "@/context/AntiHabitsContext";
+import { AntiHabitsModal } from "@/components/AntiHabitsModal";
 import { AuthProvider, ProtectedRoute } from "@/hooks/useAuth";
 import { useIsMobile } from "@/hooks/use-mobile";
 import Dashboard from "./pages/Dashboard";
@@ -35,25 +37,28 @@ const App = () => {
       <BrowserRouter>
         <AuthProvider>
           <SettingsProvider>
-            <TooltipProvider>
-              <Toaster />
-              <Sonner
-                position={isMobile ? "top-center" : "top-right"}
-                offset={isMobile ? 14 : undefined}
-                richColors
-              />
-              <Routes>
-                <Route path="/auth" element={<Auth />} />
-                {protectedRoutes.map((r) => (
-                  <Route
-                    key={r.path}
-                    path={r.path}
-                    element={<ProtectedRoute>{r.element}</ProtectedRoute>}
-                  />
-                ))}
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </TooltipProvider>
+            <AntiHabitsProvider>
+              <TooltipProvider>
+                <Toaster />
+                <Sonner
+                  position={isMobile ? "top-center" : "top-right"}
+                  offset={isMobile ? 14 : undefined}
+                  richColors
+                />
+                <AntiHabitsModal />
+                <Routes>
+                  <Route path="/auth" element={<Auth />} />
+                  {protectedRoutes.map((r) => (
+                    <Route
+                      key={r.path}
+                      path={r.path}
+                      element={<ProtectedRoute>{r.element}</ProtectedRoute>}
+                    />
+                  ))}
+                  <Route path="*" element={<NotFound />} />
+                </Routes>
+              </TooltipProvider>
+            </AntiHabitsProvider>
           </SettingsProvider>
         </AuthProvider>
       </BrowserRouter>
