@@ -70,13 +70,146 @@
     return formatted.replace('.', '');
   }
 
+  window.__ascendAlpineBooted = Boolean(window.Alpine && window.Alpine.version);
+  window.__ascendPendingData = window.__ascendPendingData || {};
+  window.__ascendLeaveCallbacks = window.__ascendLeaveCallbacks || [];
+  window.__ascendLastNavWasSwap = false;
+
+  if (!window.__ascendRegisterData) {
+    window.__ascendRegisterData = function (name, factory) {
+      if (window.__ascendAlpineBooted && window.Alpine && typeof window.Alpine.data === 'function') {
+        window.Alpine.data(name, factory);
+        return;
+      }
+      window.__ascendPendingData[name] = factory;
+    };
+  }
+
+  if (!window.__ascendOnLeave) {
+    window.__ascendOnLeave = function (fn) {
+      if (typeof fn === 'function') {
+        window.__ascendLeaveCallbacks.push(fn);
+      }
+    };
+  }
+
+  const _scriptPromises = window.__ascendScriptPromises || {};
+  window.__ascendScriptPromises = _scriptPromises;
+  if (!window.__ascendLoadScripts) {
+    window.__ascendLoadScripts = function (urls) {
+      return Promise.all((urls || []).map((url) => {
+        if (_scriptPromises[url]) return _scriptPromises[url];
+        _scriptPromises[url] = new Promise((resolve, reject) => {
+          const existing = document.querySelector(`script[src="${url}"]`);
+          if (existing && existing.dataset.loaded === '1') {
+            resolve();
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = url;
+          script.async = false;
+          script.onload = () => {
+            script.dataset.loaded = '1';
+            resolve();
+          };
+          script.onerror = () => {
+            delete _scriptPromises[url];
+            reject(new Error(`Falha ao carregar script: ${url}`));
+          };
+          document.head.appendChild(script);
+        });
+        return _scriptPromises[url];
+      }));
+    };
+  }
+
+  let _iconRaf = 0;
+  window.__ascendRefreshIcons = function () {
+    if (!window.lucide) return;
+    if (_iconRaf) cancelAnimationFrame(_iconRaf);
+    _iconRaf = requestAnimationFrame(() => {
+      _iconRaf = 0;
+      if (window.lucide) window.lucide.createIcons();
+    });
+  };
+
+  function runLeaveCleanup() {
+    const callbacks = window.__ascendLeaveCallbacks.splice(0);
+    for (const fn of callbacks) {
+      try {
+        fn();
+      } catch (err) {
+        console.error('Cleanup error:', err);
+      }
+    }
+  }
+
+  function syncShellWithMain() {
+    if (!window.Alpine || !Alpine.store) return;
+    const store = Alpine.store('ascend');
+    if (!store) return;
+
+    const path = window.location.pathname || '/';
+    store.currentPath = path;
+    store.moreOpen = false;
+    store.wojakMinimized = (path === '/reading');
+
+    const syncEl = document.getElementById('ascend-wojak-sync');
+    if (syncEl) {
+      try {
+        const parsed = JSON.parse(syncEl.textContent || '{}');
+        if (parsed && typeof parsed === 'object' && typeof parsed.percentage === 'number') {
+          store.setWojak(parsed);
+        }
+      } catch (e) {}
+    }
+  }
+
+  if (!window.__ascendHtmxHooksBound) {
+    window.__ascendHtmxHooksBound = true;
+
+    document.addEventListener('htmx:beforeSwap', (evt) => {
+      if (evt.detail && evt.detail.target && evt.detail.target.id === 'main-content') {
+        window.__ascendLastNavWasSwap = true;
+        runLeaveCleanup();
+      }
+    });
+
+    document.addEventListener('htmx:afterSettle', (evt) => {
+      const target = evt.detail && evt.detail.target;
+      if (!target || target.id !== 'main-content') return;
+
+      syncShellWithMain();
+      window.__ascendRefreshIcons();
+
+      if (window.__ascendLastNavWasSwap) {
+        window.__ascendLastNavWasSwap = false;
+        const mainEl = document.getElementById('main-content');
+        if (mainEl) {
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          mainEl.focus({ preventScroll: true });
+        }
+      }
+    });
+
+    window.addEventListener('popstate', () => {
+      syncShellWithMain();
+    });
+  }
+
   document.addEventListener('alpine:init', () => {
+    window.__ascendAlpineBooted = true;
     const initData = window.__ASCEND_SHELL_INIT__ || {};
     const ahInit = initData.antiHabits || {};
     const todayStr = toDateStr(new Date());
+    const initialPath = window.location.pathname || '/';
 
     Alpine.store('ascend', {
       todayStr,
+      currentPath: initialPath,
+      sidebarCollapsed: false,
+      moreOpen: false,
+      wojakMinimized: initialPath === '/reading',
       userEmail: initData.userEmail || '',
       wojak: initData.wojak || {
         completedCount: 0,
@@ -385,10 +518,18 @@
       },
 
       refreshIcons() {
-        setTimeout(() => {
-          if (window.lucide) window.lucide.createIcons();
-        }, 15);
+        if (window.__ascendRefreshIcons) {
+          window.__ascendRefreshIcons();
+        } else if (window.lucide) {
+          window.lucide.createIcons();
+        }
       },
     });
+
+    const pending = window.__ascendPendingData || {};
+    for (const [name, factory] of Object.entries(pending)) {
+      Alpine.data(name, factory);
+      delete pending[name];
+    }
   });
 })();

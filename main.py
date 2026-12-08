@@ -244,6 +244,8 @@ async def refresh_cookie_and_cache_middleware(request: Request, call_next):
     if path.startswith("/static/") and response.status_code == 200 and "cache-control" not in response.headers:
         if path.startswith("/static/js/"):
             response.headers["Cache-Control"] = "public, max-age=3600, stale-while-revalidate=86400"
+        elif path.startswith("/static/css/"):
+            response.headers["Cache-Control"] = "public, max-age=604800, immutable"
         else:
             response.headers["Cache-Control"] = "public, max-age=604800, stale-while-revalidate=2592000"
 

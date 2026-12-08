@@ -531,21 +531,20 @@ CREATE TABLE IF NOT EXISTS public.reading_preferences (
     });
   }
 
-  document.addEventListener('alpine:init', () => {
-    Alpine.data('readingNotebook', () => {
-      const todayStr = toDateStr(new Date());
-      const currentYear = new Date().getFullYear();
-      const defaultEndOfYear = `${currentYear}-12-31`;
-      const defaultTargetStr = diffDays(todayStr, defaultEndOfYear) >= 7
-        ? defaultEndOfYear
-        : addDays(todayStr, 30);
+  (window.__ascendRegisterData || function (n, f) { document.addEventListener('alpine:init', function () { Alpine.data(n, f); }); })('readingNotebook', () => {
+    const todayStr = toDateStr(new Date());
+    const currentYear = new Date().getFullYear();
+    const defaultEndOfYear = `${currentYear}-12-31`;
+    const defaultTargetStr = diffDays(todayStr, defaultEndOfYear) >= 7
+      ? defaultEndOfYear
+      : addDays(todayStr, 30);
 
-      let saveTimer = null;
-      let saveInFlight = false;
-      let saveQueued = false;
-      let toastTimer = null;
+    let saveTimer = null;
+    let saveInFlight = false;
+    let saveQueued = false;
+    let toastTimer = null;
 
-      return {
+    return {
         todayStr,
         defaultTargetStr,
 
@@ -608,6 +607,19 @@ CREATE TABLE IF NOT EXISTS public.reading_preferences (
         },
 
         async init() {
+          if (window.__ascendOnLeave) {
+            window.__ascendOnLeave(() => {
+              if (saveTimer) {
+                clearTimeout(saveTimer);
+                saveTimer = null;
+                this.flushSaveToDatabase();
+              }
+              if (toastTimer) {
+                clearTimeout(toastTimer);
+                toastTimer = null;
+              }
+            });
+          }
           await this.loadAppState(window.__READING_INITIAL_STATE__);
         },
 
@@ -1806,6 +1818,5 @@ CREATE TABLE IF NOT EXISTS public.reading_preferences (
           return this.editorModalOpen;
         },
       };
-    });
   });
 })();

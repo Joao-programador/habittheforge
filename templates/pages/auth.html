@@ -4,7 +4,7 @@
 <div class="min-h-screen flex items-center justify-center p-4" x-data="{ mode: 'login' }">
   <div class="w-full max-w-md surface-card p-8">
     <div class="text-center mb-6 flex flex-col items-center">
-      <img src="/static/assets/logo.png" alt="ASCEND Logo" class="h-20 w-auto object-contain select-none mb-3">
+      <img src="/static/assets/logo.png" alt="ASCEND Logo" width="80" height="80" decoding="async" class="h-20 w-20 object-contain select-none mb-3">
       <h1 class="text-3xl font-display text-gradient mb-2">ASCEND</h1>
       <p class="text-muted-foreground text-sm">Sua disciplina sincronizada. Entre, dê lock-in e sepulte o beto.</p>
     </div>
@@ -33,7 +33,7 @@
       </button>
     </form>
 
-    <form x-show="mode === 'signup'" style="display: none;" class="space-y-4" hx-post="/signup" hx-target="#auth-error" hx-swap="outerHTML">
+    <form x-show="mode === 'signup'" x-cloak class="space-y-4" hx-post="/signup" hx-target="#auth-error" hx-swap="outerHTML">
       <div>
         <label class="block text-sm font-medium mb-1">E-mail</label>
         <input name="email" type="email" required class="w-full bg-input border border-border rounded-md px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary" placeholder="seu@email.com">

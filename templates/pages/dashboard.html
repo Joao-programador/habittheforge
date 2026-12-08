@@ -1,10 +1,5 @@
 {% extends "base.html" %}
 
-{% block head_extra %}
-<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-{% endblock %}
-
 {% block content %}
 <div x-data="dailyCockpitData()" x-init="init()">
     <div class="space-y-5">
@@ -19,7 +14,7 @@
             <div class="flex items-center sm:items-start gap-3.5 sm:gap-0 w-full sm:w-auto">
               <div class="relative shrink-0">
                 <div class="w-16 h-16 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-2xl overflow-hidden bg-white border-2 border-white/60 flex items-center justify-center shadow-2xl">
-                  <img :src="`/static/assets/wojaks/${stageId}.png`" :alt="stageTitle" class="w-full h-full object-cover scale-110 object-[center_20%]">
+                  <img :src="`/static/assets/wojaks/${stageId}.png`" :alt="stageTitle" width="144" height="144" decoding="async" fetchpriority="high" class="w-full h-full object-cover scale-110 object-[center_20%]">
                 </div>
                 <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200 shadow" x-text="`${dailyCompletionPct}%`">0%</span>
               </div>
@@ -688,8 +683,7 @@ function createStudioEnvMap(THREE, renderer) {
   return envMap;
 }
 
-document.addEventListener('alpine:init', () => {
-  Alpine.data('dailyCockpitData', () => ({
+(window.__ascendRegisterData || function (n, f) { document.addEventListener('alpine:init', function () { Alpine.data(n, f); }); })('dailyCockpitData', () => ({
     currentDate: new Date(),
     mobileSection: 'protocol',
     habits: {{ habits_json | tojson | safe }},
@@ -1151,16 +1145,42 @@ document.addEventListener('alpine:init', () => {
       }
     },
 
-    initWater3D() {
+    async initWater3D() {
       const container = this.$refs.waterCanvasContainer;
       const mount = this.$refs.waterCanvasMount;
       if (!container || !mount) return;
 
+      if (!window.THREE || !window.THREE.GLTFLoader) {
+        try {
+          if (window.__ascendLoadScripts) {
+            await window.__ascendLoadScripts([
+              'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+              'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
+            ]);
+          } else {
+            setTimeout(() => this.initWater3D(), 120);
+            return;
+          }
+        } catch (err) {
+          this.waterWebglError = true;
+          return;
+        }
+      }
+
+      if (!document.body.contains(container)) return;
       const THREE = window.THREE;
       if (!THREE || !THREE.GLTFLoader) {
-        setTimeout(() => this.initWater3D(), 120);
+        this.waterWebglError = true;
         return;
       }
+
+      let destroyed = false;
+      let rafId = null;
+      let observer = null;
+      let resizeHandler = null;
+      let envMap = null;
+      let renderer = null;
+      let bodyGeometryRef = null;
 
       try {
         const width = mount.clientWidth || container.clientWidth || 220;
@@ -1171,7 +1191,7 @@ document.addEventListener('alpine:init', () => {
         camera.position.set(0, 0.05, 4.85);
         camera.lookAt(0, 0, 0);
 
-        const renderer = new THREE.WebGLRenderer({
+        renderer = new THREE.WebGLRenderer({
           antialias: true,
           alpha: true,
           powerPreference: "high-performance",
@@ -1393,6 +1413,7 @@ document.addEventListener('alpine:init', () => {
         loader.load(
           "/static/models/gigachad_vessel.glb",
           (gltf) => {
+            if (destroyed) return;
             const root = gltf.scene;
             let bodyGeometry = null;
 
@@ -1403,6 +1424,7 @@ document.addEventListener('alpine:init', () => {
             });
 
             if (bodyGeometry) {
+              bodyGeometryRef = bodyGeometry;
               bodyGeometry.computeBoundingBox();
               const bbox = bodyGeometry.boundingBox;
               const sizeY = Math.max(0.01, bbox.max.y - bbox.min.y);
@@ -1486,7 +1508,8 @@ document.addEventListener('alpine:init', () => {
         observer.observe(container);
 
         const animate = () => {
-          requestAnimationFrame(animate);
+          if (destroyed) return;
+          rafId = requestAnimationFrame(animate);
           if (!isVisible || document.hidden) return;
 
           const step = prefersReducedMotion ? 0.15 : 0.055;
@@ -1538,20 +1561,43 @@ document.addEventListener('alpine:init', () => {
         this.waterWebglReady = true;
         animate();
 
-        window.addEventListener("resize", () => {
-          if (!container || !mount || !renderer) return;
+        resizeHandler = () => {
+          if (destroyed || !container || !mount || !renderer) return;
           const w = mount.clientWidth || container.clientWidth || 220;
           const h = mount.clientHeight || container.clientHeight || 270;
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
           renderer.setSize(w, h);
-        });
+        };
+        window.addEventListener("resize", resizeHandler);
+
+        if (window.__ascendOnLeave) {
+          window.__ascendOnLeave(() => {
+            destroyed = true;
+            if (rafId) cancelAnimationFrame(rafId);
+            if (observer) observer.disconnect();
+            if (resizeHandler) window.removeEventListener("resize", resizeHandler);
+            try {
+              pedestalGeo.dispose();
+              pedestalMat.dispose();
+              ringGeo.dispose();
+              ringMat.dispose();
+              bubbleGeo.dispose();
+              bubbleMat.dispose();
+              xRayGlassMat.dispose();
+              muscleLiquidMat.dispose();
+              if (bodyGeometryRef) bodyGeometryRef.dispose();
+              if (envMap) envMap.dispose();
+              if (renderer) renderer.dispose();
+            } catch (disposeErr) {}
+            if (mount) mount.innerHTML = "";
+          });
+        }
       } catch(err) {
         console.error("Three.js error in hydro reactor:", err);
         this.waterWebglError = true;
       }
     }
   }));
-});
 </script>
 {% endblock %}

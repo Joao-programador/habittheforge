@@ -1,9 +1,5 @@
 {% extends "base.html" %}
 
-{% block head_extra %}
-<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
-{% endblock %}
-
 {% block content %}
 <div x-data="habitsData()" x-init="init()">
     <div class="space-y-6">
@@ -170,7 +166,7 @@
         </div>
 
         <!-- BadgesPanel -->
-        <div class="surface-card p-5">
+        <div class="surface-card p-5 deferred-section">
           <div class="flex items-center justify-between mb-4">
             <div>
               <h3 class="font-display text-lg">Conquistas</h3>
@@ -197,7 +193,7 @@
     </div>
 
   <!-- Add Habit Dialog (Modal) -->
-  <div x-show="isAddModalOpen" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+  <div x-show="isAddModalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
     <div class="surface-card w-full max-w-md p-6 rounded-xl shadow-lg border border-border" @click.away="isAddModalOpen = false">
       <div class="flex justify-between items-center mb-6">
         <h2 class="font-display text-2xl">Forjar novo hábito</h2>
@@ -243,7 +239,7 @@
   </div>
 
   <!-- Delete Confirmation Dialog (Modal) -->
-  <div x-show="habitToDelete !== null" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+  <div x-show="habitToDelete !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
     <div class="surface-card w-full max-w-md p-6 rounded-xl shadow-lg border border-border" @click.away="habitToDelete = null">
       <div class="mb-4">
         <h3 class="font-display text-xl text-foreground">
@@ -269,15 +265,25 @@
 <script>
 window.evolutionChart = null;
 
-window.renderEvolutionChart = function(labels, data) {
+window.renderEvolutionChart = async function(labels, data) {
   const canvas = document.getElementById('evolutionAreaChart');
   if (!canvas) return;
   if (!window.Chart) {
-    setTimeout(() => window.renderEvolutionChart(labels, data), 60);
-    return;
+    if (window.__ascendLoadScripts) {
+      try {
+        await window.__ascendLoadScripts(['https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js']);
+      } catch (e) {
+        return;
+      }
+    } else {
+      setTimeout(() => window.renderEvolutionChart(labels, data), 60);
+      return;
+    }
   }
+  const activeCanvas = document.getElementById('evolutionAreaChart');
+  if (!activeCanvas || !window.Chart) return;
 
-  const ctx = canvas.getContext('2d');
+  const ctx = activeCanvas.getContext('2d');
   const gradient = ctx.createLinearGradient(0, 0, 0, 220);
   gradient.addColorStop(0, 'rgba(99, 102, 241, 0.65)');
   gradient.addColorStop(1, 'rgba(99, 102, 241, 0.02)');
@@ -353,8 +359,7 @@ window.renderEvolutionChart = function(labels, data) {
   });
 };
 
-document.addEventListener('alpine:init', () => {
-  Alpine.data('habitsData', () => ({
+(window.__ascendRegisterData || function (n, f) { document.addEventListener('alpine:init', function () { Alpine.data(n, f); }); })('habitsData', () => ({
     currentDate: new Date(),
     isAddModalOpen: false,
     habitToDelete: null,
@@ -442,17 +447,28 @@ document.addEventListener('alpine:init', () => {
     },
 
     init() {
+      if (window.__ascendOnLeave) {
+        window.__ascendOnLeave(() => {
+          if (window.evolutionChart) {
+            window.evolutionChart.destroy();
+            window.evolutionChart = null;
+          }
+        });
+      }
       this.$nextTick(() => {
         this.updateChart();
       });
 
       this.$watch('currentDate', () => {
         this.$nextTick(() => {
-          if (window.lucide) window.lucide.createIcons();
+          if (window.__ascendRefreshIcons) window.__ascendRefreshIcons();
+          else if (window.lucide) window.lucide.createIcons();
           this.updateChart();
         });
       });
-      if (window.lucide) {
+      if (window.__ascendRefreshIcons) {
+        window.__ascendRefreshIcons();
+      } else if (window.lucide) {
         window.lucide.createIcons();
       }
     },
@@ -599,6 +615,5 @@ document.addEventListener('alpine:init', () => {
       return this.unlockedBadges.includes(key);
     }
   }));
-});
 </script>
 {% endblock %}

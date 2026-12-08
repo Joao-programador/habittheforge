@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div x-data="planner()" x-init="init()" class="space-y-5">
+<div x-data="plannerData()" x-init="init()" class="space-y-5">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="font-display text-3xl tracking-tight">Planner</h1>
@@ -209,7 +209,7 @@
   </div>
 
   <!-- Event Dialog -->
-  <div x-show="dialogOpen" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center">
+  <div x-show="dialogOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center">
       <div class="fixed inset-0 bg-background/80 backdrop-blur-sm" @click="dialogOpen = false"></div>
       <div class="fixed z-50 grid w-full max-w-lg scale-100 gap-4 border bg-background p-6 opacity-100 shadow-lg sm:rounded-lg">
           <div class="flex flex-col space-y-1.5 text-center sm:text-left">
@@ -255,8 +255,7 @@
 </div>
 
 <script>
-function planner() {
-  return {
+(window.__ascendRegisterData || function (n, f) { document.addEventListener('alpine:init', function () { Alpine.data(n, f); }); })('plannerData', () => ({
     view: 'week',
     cursor: new Date(),
     dialogOpen: false,
@@ -472,7 +471,6 @@ function planner() {
        }
        this.dialogOpen = false;
     }
-  }
-}
+  }));
 </script>
 {% endblock %}

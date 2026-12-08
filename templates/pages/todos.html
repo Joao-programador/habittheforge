@@ -72,7 +72,7 @@
   </div>
 
   <!-- Dialog -->
-  <div x-show="open" class="relative z-50" style="display: none;" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+  <div x-show="open" x-cloak class="relative z-50" aria-labelledby="modal-title" role="dialog" aria-modal="true">
     <div x-show="open" x-transition.opacity class="fixed inset-0 z-50 bg-black/80"></div>
     <div class="fixed inset-0 z-50 overflow-y-auto">
       <div class="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
@@ -141,8 +141,7 @@
 </div>
 
 <script>
-document.addEventListener('alpine:init', () => {
-    Alpine.data('todosData', () => ({
+(window.__ascendRegisterData || function (n, f) { document.addEventListener('alpine:init', function () { Alpine.data(n, f); }); })('todosData', () => ({
         todos: {{ todos_json | tojson | safe }},
         filter: 'open',
         open: false,
@@ -263,6 +262,5 @@ document.addEventListener('alpine:init', () => {
             return "muted";
         }
     }));
-});
 </script>
 {% endblock %}

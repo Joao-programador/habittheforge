@@ -168,7 +168,7 @@
     </div>
 
     <!-- AlertDialog Delete -->
-    <div x-show="deleteDialog.open" class="relative z-50" aria-labelledby="alert-dialog-title" role="dialog" aria-modal="true" style="display: none;">
+    <div x-show="deleteDialog.open" x-cloak class="relative z-50" aria-labelledby="alert-dialog-title" role="dialog" aria-modal="true">
       <div x-show="deleteDialog.open" x-transition.opacity class="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm"></div>
       <div class="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center sm:p-0">
         <div x-show="deleteDialog.open" 
@@ -193,7 +193,7 @@
     </div>
 
     <!-- Dialog Add Habit -->
-    <div x-show="addDialog.open" class="relative z-50" aria-labelledby="dialog-title" role="dialog" aria-modal="true" style="display: none;">
+    <div x-show="addDialog.open" x-cloak class="relative z-50" aria-labelledby="dialog-title" role="dialog" aria-modal="true">
       <div x-show="addDialog.open" x-transition.opacity class="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm"></div>
       <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div x-show="addDialog.open"
