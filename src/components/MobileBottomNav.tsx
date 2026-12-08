@@ -5,6 +5,7 @@ import {
   Flame,
   CalendarRange,
   BookOpen,
+  BookMarked,
   LayoutGrid,
   ListChecks,
   Trophy,
@@ -28,6 +29,7 @@ const PRIMARY_TABS = [
 ];
 
 const SECONDARY_ITEMS = [
+  { title: "Leitura", subtitle: "Caderno, metas e sumário", url: "/reading", icon: BookMarked },
   { title: "To-Do", subtitle: "Tarefas e prazos", url: "/todos", icon: ListChecks },
   { title: "Conquistas", subtitle: "Badges desbloqueados", url: "/achievements", icon: Trophy },
   { title: "Configurações", subtitle: "Tema, cores e hábitos", url: "/settings", icon: Settings },

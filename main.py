@@ -7,7 +7,13 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from dotenv import load_dotenv
 from supabase import create_client, Client
-from typing import Optional
+from typing import Optional, Any
+from fastapi.responses import JSONResponse
+from api._lib.gemini_reading import (
+    ReadingApiError,
+    extract_toc_from_photos,
+    verify_supabase_token,
+)
 
 load_dotenv()
 
@@ -234,6 +240,27 @@ async def delete_habit(habit_id: str, user_id: Optional[str] = Depends(get_user_
     if not user_id: raise HTTPException(status_code=401)
     supabase.table("habits").delete().eq("id", habit_id).eq("user_id", user_id).execute()
     return {"success": True}
+
+class ExtractTocRequest(BaseModel):
+    photos: list[dict[str, Any]]
+
+
+@app.post("/api/reading/extract-toc")
+async def api_extract_reading_toc(body: ExtractTocRequest, request: Request):
+    try:
+        auth_header = request.headers.get("Authorization", "")
+        cookie_token = request.cookies.get("sb-access-token", "")
+        verify_supabase_token(auth_header, fallback_token=cookie_token)
+        result = extract_toc_from_photos(body.photos)
+        return JSONResponse(content=result, status_code=200)
+    except ReadingApiError as exc:
+        return JSONResponse(content={"error": exc.message}, status_code=exc.status_code)
+    except Exception:
+        return JSONResponse(
+            content={"error": "Erro interno ao analisar o sumário."},
+            status_code=500,
+        )
+
 
 @app.get("/journal", response_class=HTMLResponse)
 async def journal(request: Request, user_id: Optional[str] = Depends(get_user_id)):

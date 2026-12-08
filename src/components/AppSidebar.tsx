@@ -1,6 +1,6 @@
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar, SidebarHeader, SidebarFooter } from "@/components/ui/sidebar";
-import { LayoutDashboard, Trophy, Settings, Flame, CalendarRange, ListChecks, BookOpen, LogOut } from "lucide-react";
+import { LayoutDashboard, Trophy, Settings, Flame, CalendarRange, ListChecks, BookOpen, BookMarked, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 
@@ -11,6 +11,7 @@ const items = [
   { title: "Planner", url: "/planner", icon: CalendarRange },
   { title: "To-Do", url: "/todos", icon: ListChecks },
   { title: "Diário", url: "/journal", icon: BookOpen },
+  { title: "Leitura", url: "/reading", icon: BookMarked },
   { title: "Conquistas", url: "/achievements", icon: Trophy },
   { title: "Configurações", url: "/settings", icon: Settings },
 ];

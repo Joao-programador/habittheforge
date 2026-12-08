@@ -1,4 +1,5 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
 import { Dices, Minus, ChevronUp, Flame, ShieldAlert, Sparkles } from "lucide-react";
@@ -8,8 +9,19 @@ import { cn } from "@/lib/utils";
 
 export function WojakCompanionWidget() {
   const { habits, completions } = useHabitsData();
-  const [minimized, setMinimized] = useState(false);
+  const { pathname } = useLocation();
+  const [minimized, setMinimized] = useState(() => pathname === "/reading");
+  const prevPathRef = useRef(pathname);
   const [quoteIndex, setQuoteIndex] = useState(0);
+
+  useEffect(() => {
+    if (pathname === "/reading") {
+      setMinimized(true);
+    } else if (prevPathRef.current === "/reading") {
+      setMinimized(false);
+    }
+    prevPathRef.current = pathname;
+  }, [pathname]);
 
   const today = useMemo(() => new Date(), []);
   const todayStr = useMemo(() => format(today, "yyyy-MM-dd"), [today]);

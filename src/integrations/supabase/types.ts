@@ -164,6 +164,89 @@ export type Database = {
           },
         ]
       }
+      reading_books: {
+        Row: {
+          author: string
+          created_at: string
+          edition: string
+          first_page: number
+          id: string
+          last_page: number
+          quote: string
+          sections: Json
+          sessions: Json
+          start_date: string
+          target_date: string
+          title: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          author?: string
+          created_at?: string
+          edition?: string
+          first_page?: number
+          id?: string
+          last_page?: number
+          quote?: string
+          sections?: Json
+          sessions?: Json
+          start_date?: string
+          target_date?: string
+          title: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          author?: string
+          created_at?: string
+          edition?: string
+          first_page?: number
+          id?: string
+          last_page?: number
+          quote?: string
+          sections?: Json
+          sessions?: Json
+          start_date?: string
+          target_date?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      reading_preferences: {
+        Row: {
+          active_book_id: string | null
+          active_tab: string
+          input_mode: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          active_book_id?: string | null
+          active_tab?: string
+          input_mode?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Update: {
+          active_book_id?: string | null
+          active_tab?: string
+          input_mode?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reading_preferences_active_book_id_fkey"
+            columns: ["active_book_id"]
+            isOneToOne: false
+            referencedRelation: "reading_books"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       todos: {
         Row: {
           color: string

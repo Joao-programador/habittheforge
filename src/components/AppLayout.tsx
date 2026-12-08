@@ -12,6 +12,7 @@ const ROUTE_TITLES: Record<string, string> = {
   "/planner": "Planner",
   "/todos": "To-Do",
   "/journal": "Diário",
+  "/reading": "Leitura",
   "/achievements": "Conquistas",
   "/settings": "Configurações",
 };

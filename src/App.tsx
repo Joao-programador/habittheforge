@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
@@ -18,6 +19,8 @@ import Journal from "./pages/Journal";
 import Auth from "./pages/Auth";
 import NotFound from "./pages/NotFound";
 
+const Reading = lazy(() => import("./pages/Reading"));
+
 const queryClient = new QueryClient();
 
 const protectedRoutes = [
@@ -26,6 +29,14 @@ const protectedRoutes = [
   { path: "/planner", element: <Planner /> },
   { path: "/todos", element: <Todos /> },
   { path: "/journal", element: <Journal /> },
+  {
+    path: "/reading",
+    element: (
+      <Suspense fallback={<div className="min-h-screen bg-background" />}>
+        <Reading />
+      </Suspense>
+    ),
+  },
   { path: "/achievements", element: <Achievements /> },
   { path: "/settings", element: <Settings /> },
 ];
