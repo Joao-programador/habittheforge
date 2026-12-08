@@ -197,6 +197,7 @@
         }
       }
     </style>
+    {% block head_extra %}{% endblock %}
   </head>
   <body class="min-h-[100dvh] bg-background text-foreground antialiased" x-data="{ collapsed: false, moreOpen: false, path: window.location.pathname }">
     <div class="min-h-[100dvh] flex w-full overflow-x-hidden">
@@ -242,6 +243,10 @@
               <i data-lucide="book-open" class="w-4 h-4 shrink-0"></i>
               <span x-show="!collapsed" class="whitespace-nowrap">Diário</span>
             </a>
+            <a href="/reading" :class="path === '/reading' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'" class="flex items-center gap-3 px-2 py-2 rounded-md text-sm font-medium transition-colors w-full">
+              <i data-lucide="book-marked" class="w-4 h-4 shrink-0"></i>
+              <span x-show="!collapsed" class="whitespace-nowrap">Leitura</span>
+            </a>
             <a href="/achievements" :class="path === '/achievements' ? 'bg-muted text-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground'" class="flex items-center gap-3 px-2 py-2 rounded-md text-sm font-medium transition-colors w-full">
               <i data-lucide="trophy" class="w-4 h-4 shrink-0"></i>
               <span x-show="!collapsed" class="whitespace-nowrap">Conquistas</span>
@@ -262,7 +267,7 @@
 
       <!-- Mascote Flutuante da Forja (Dock Horizontal no Celular + Tamagotchi Vertical no Desktop) -->
       <div 
-        x-data="{ minimized: false }"
+        x-data="{ minimized: window.location.pathname === '/reading' }"
         :class="minimized ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 md:bottom-5 md:right-5' : 'left-3 right-3 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] md:left-auto md:bottom-5 md:right-5'"
         class="fixed z-30 select-none"
       >
@@ -384,7 +389,7 @@
             <i data-lucide="book-open" class="w-5 h-5"></i>
             <span class="text-[11px] leading-none">Diário</span>
           </a>
-          <button type="button" @click="moreOpen = true" :class="['/todos', '/achievements', '/settings'].includes(path) ? 'text-primary font-semibold' : 'text-muted-foreground'" class="relative flex-1 min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl">
+          <button type="button" @click="moreOpen = true" :class="['/todos', '/reading', '/achievements', '/settings'].includes(path) ? 'text-primary font-semibold' : 'text-muted-foreground'" class="relative flex-1 min-w-[48px] min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-xl">
             <i data-lucide="layout-grid" class="w-5 h-5"></i>
             <span class="text-[11px] leading-none">Mais</span>
           </button>
@@ -399,6 +404,10 @@
           <a href="/todos" class="w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl border border-border/40 bg-card/60 flex items-center gap-3 text-sm font-medium">
             <i data-lucide="list-checks" class="w-5 h-5 text-primary"></i>
             <span>To-Do</span>
+          </a>
+          <a href="/reading" class="w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl border border-border/40 bg-card/60 flex items-center gap-3 text-sm font-medium">
+            <i data-lucide="book-marked" class="w-5 h-5 text-primary"></i>
+            <span>Leitura</span>
           </a>
           <a href="/achievements" class="w-full min-h-[48px] px-3.5 py-2.5 rounded-2xl border border-border/40 bg-card/60 flex items-center gap-3 text-sm font-medium">
             <i data-lucide="trophy" class="w-5 h-5 text-primary"></i>

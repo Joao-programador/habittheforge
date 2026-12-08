@@ -1,0 +1,1607 @@
+{% extends "base.html" %}
+
+{% block head_extra %}
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+
+<style>
+  [x-cloak] {
+    display: none !important;
+  }
+
+  /* Variáveis de Design Editorial: Modo Papel (Padrão) e Modo Noturno isolados */
+  .reading-notebook {
+    --bg-paper: #F5F0E6;
+    --bg-surface: #FAF7F0;
+    --bg-subtle: #ECE5D8;
+    --ink-primary: #1B1815;
+    --ink-secondary: #5E564D;
+    --ink-muted: #8C8275;
+    --border-hairline: #D8CFC0;
+    --border-strong: #BCAE99;
+    --crimson: #7E1D21;
+    --crimson-hover: #631518;
+    --crimson-soft: rgba(126, 29, 33, 0.09);
+    --gold: #9A7B4F;
+    --gold-soft: rgba(154, 123, 79, 0.14);
+    --forest: #2D5238;
+    --forest-soft: rgba(45, 82, 56, 0.10);
+
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    border-color: var(--border-hairline);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+  }
+
+  .reading-notebook.reading-dark {
+    --bg-paper: #141210;
+    --bg-surface: #1B1815;
+    --bg-subtle: #24201C;
+    --ink-primary: #ECE5D8;
+    --ink-secondary: #A69C8E;
+    --ink-muted: #756B5F;
+    --border-hairline: #2E2924;
+    --border-strong: #463E36;
+    --crimson: #B83A3F;
+    --crimson-hover: #CC474C;
+    --crimson-soft: rgba(184, 58, 63, 0.15);
+    --gold: #C2A26B;
+    --gold-soft: rgba(194, 162, 107, 0.16);
+    --forest: #5E946E;
+    --forest-soft: rgba(94, 148, 110, 0.15);
+  }
+
+  /* Isolamento contra overrides globais do base.html (Archivo Black e border-border) */
+  .reading-notebook *,
+  .reading-notebook *::before,
+  .reading-notebook *::after {
+    border-color: var(--border-hairline);
+  }
+
+  .reading-notebook h1,
+  .reading-notebook h2,
+  .reading-notebook h3,
+  .reading-notebook h4,
+  .reading-notebook h5 {
+    font-family: 'Inter', system-ui, sans-serif;
+    letter-spacing: normal;
+    font-weight: 600;
+  }
+
+  .reading-notebook .font-serif {
+    font-family: 'Cormorant Garamond', Georgia, serif !important;
+  }
+
+  .reading-notebook h1.font-serif,
+  .reading-notebook h2.font-serif,
+  .reading-notebook h3.font-serif,
+  .reading-notebook h4.font-serif {
+    font-family: 'Cormorant Garamond', Georgia, serif !important;
+    letter-spacing: -0.015em;
+    font-weight: 600;
+  }
+
+  .reading-notebook .font-sans {
+    font-family: 'Inter', system-ui, sans-serif !important;
+  }
+
+  .reading-notebook ::selection {
+    background-color: rgba(126, 29, 33, 0.22);
+  }
+
+  /* Textura sutil de papel algodão restrita ao caderno */
+  .reading-notebook::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.025;
+    background-image: radial-gradient(var(--ink-primary) 0.5px, transparent 0.5px);
+    background-size: 16px 16px;
+    z-index: 0;
+  }
+
+  .reading-notebook .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Filete duplo característico de encadernação clássica */
+  .reading-notebook .double-rule {
+    border-top: 1.5px solid var(--ink-primary);
+    border-bottom: 1px solid var(--border-hairline);
+    height: 4px;
+  }
+
+  /* Cartões e controles editoriais */
+  .reading-notebook .editorial-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+  }
+
+  .reading-notebook .editorial-input {
+    background-color: var(--bg-paper);
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-primary);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .reading-notebook .editorial-input::placeholder {
+    color: var(--ink-muted);
+    opacity: 0.8;
+  }
+
+  .reading-notebook .editorial-input:focus {
+    outline: none;
+    border-color: var(--crimson);
+    box-shadow: 0 0 0 3px var(--crimson-soft);
+  }
+
+  .reading-notebook .btn-crimson {
+    background-color: var(--crimson);
+    color: #FAF7F0;
+    transition: background-color 0.18s ease, transform 0.1s ease, opacity 0.18s ease;
+  }
+
+  .reading-notebook .btn-crimson:hover:not(:disabled) {
+    background-color: var(--crimson-hover);
+  }
+
+  .reading-notebook .btn-crimson:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .reading-notebook .btn-crimson:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .reading-notebook input[type="number"]::-webkit-inner-spin-button,
+  .reading-notebook input[type="number"]::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .reading-notebook input[type="number"] {
+    -moz-appearance: textfield;
+  }
+
+  /* Fita marca-página discreta no topo */
+  .reading-notebook .bookmark-ribbon {
+    width: 14px;
+    height: 36px;
+    background-color: var(--crimson);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+    transition: height 0.25s ease;
+  }
+  .reading-notebook .bookmark-ribbon:hover {
+    height: 44px;
+  }
+
+  /* Zona de arrastar foto do sumário */
+  .reading-notebook .drop-zone {
+    border: 1.5px dashed var(--border-strong);
+    background-color: var(--bg-paper);
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+  }
+  .reading-notebook .drop-zone.drag-over {
+    border-color: var(--crimson);
+    background-color: var(--crimson-soft);
+  }
+
+  @keyframes readingFadeUp {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .reading-notebook .fade-up {
+    animation: readingFadeUp 0.25s ease forwards;
+  }
+
+  @keyframes readingSpin {
+    to { transform: rotate(360deg); }
+  }
+  .reading-notebook .animate-spin-slow {
+    animation: readingSpin 1s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .reading-notebook,
+    .reading-notebook * {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div
+  class="reading-notebook relative rounded-2xl border shadow-2xl overflow-hidden min-h-[calc(100vh-8rem)]"
+  :class="{ 'reading-dark': darkMode }"
+  x-data="readingNotebook()"
+  x-init="init()"
+  @keydown.escape.window="handleEscapeKey()"
+>
+  <!-- Container Principal Editorial -->
+  <div class="relative z-10 max-w-3xl mx-auto px-4 sm:px-8 pb-16">
+
+    <!-- Barra Superior Discreta: Estante de Livros + Status + Fita Marca-Página -->
+    <div class="flex items-start justify-between gap-3">
+      <div class="pt-3 flex items-center flex-wrap gap-2">
+        <button
+          id="btn-open-library"
+          type="button"
+          @click="openLibraryModal()"
+          class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
+          style="background-color: var(--bg-surface); border-color: var(--border-hairline); color: var(--ink-secondary);"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span>Estante</span>
+          <span class="px-1.5 py-0.5 rounded text-[10px] tabular" style="background-color: var(--bg-subtle); color: var(--ink-primary);" x-text="books.length">0</span>
+        </button>
+
+        <button
+          id="btn-new-book-top"
+          type="button"
+          @click="openBookEditor('new')"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
+          style="border-color: var(--crimson); background-color: var(--crimson-soft); color: var(--crimson);"
+        >
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+          <span>Novo livro por foto</span>
+        </button>
+
+        <!-- Indicador Discreto de Sincronização com Banco de Dados -->
+        <span
+          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px]"
+          style="color: var(--ink-muted);"
+          :title="dbReady ? 'Livros persistidos no banco de dados Supabase' : 'Tabela SQL pendente no Supabase — cache local ativo'"
+        >
+          <span
+            class="w-1.5 h-1.5 rounded-full inline-block"
+            :style="{
+              backgroundColor: syncState === 'synced' ? 'var(--forest)' : syncState === 'saving' ? 'var(--gold)' : syncState === 'error' ? 'var(--crimson)' : 'var(--gold)'
+            }"
+          ></span>
+          <span x-text="syncState === 'synced' ? 'Sincronizado' : syncState === 'saving' ? 'Salvando...' : syncState === 'error' ? 'Erro ao salvar' : 'Modo local'"></span>
+        </span>
+      </div>
+
+      <div class="pr-4 sm:pr-6">
+        <div
+          id="bookmark-ribbon"
+          class="bookmark-ribbon"
+          :title="activeBook ? activeBook.title : 'Caderno de Leitura'"
+        ></div>
+      </div>
+    </div>
+
+    <!-- Aviso de Migração Pendente no Supabase (exibido apenas se dbReady === false) -->
+    <div
+      x-show="!dbReady"
+      x-cloak
+      class="mt-4 px-4 py-3 rounded-xl border text-xs flex flex-wrap items-center justify-between gap-3 fade-up"
+      style="background-color: var(--gold-soft); border-color: var(--gold); color: var(--ink-primary);"
+    >
+      <div class="space-y-0.5 min-w-0 flex-1">
+        <p class="font-medium">Banco de dados aguardando migração SQL</p>
+        <p style="color: var(--ink-secondary);">
+          Execute <code class="px-1 py-0.5 rounded" style="background-color: var(--bg-surface);">supabase/migrations/20261208000000_create_reading_notebook.sql</code> no SQL Editor do Supabase para salvar na nuvem.
+        </p>
+      </div>
+      <button
+        type="button"
+        @click="copyMigrationSql()"
+        class="px-3 py-1.5 rounded-lg border text-[11px] font-medium shrink-0"
+        style="background-color: var(--bg-surface); border-color: var(--border-strong); color: var(--ink-primary);"
+      >
+        Copiar SQL
+      </button>
+    </div>
+
+    <!-- Cabeçalho Editorial -->
+    <header class="pt-3 pb-5">
+      <div class="flex items-end justify-between gap-4">
+        <div class="min-w-0">
+          <p class="text-[11px] uppercase tracking-[0.18em] font-medium truncate" style="color: var(--ink-muted);" x-text="headerMetaLine">
+            Biblioteca Pessoal · Habit Forge
+          </p>
+          <h1
+            class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight leading-tight mt-1 break-words"
+            x-text="activeBook ? activeBook.title : 'Caderno de Leitura'"
+          >
+            Caderno de Leitura
+          </h1>
+        </div>
+
+        <!-- Ações Discretas do Topo -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="btn-theme"
+            type="button"
+            @click="toggleDarkMode()"
+            aria-label="Alternar modo papel e noturno"
+            title="Modo Papel / Noite"
+            class="p-2.5 rounded-lg border transition-colors"
+            style="border-color: var(--border-hairline); color: var(--ink-secondary); background-color: var(--bg-surface);"
+          >
+            <template x-if="darkMode">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <circle cx="12" cy="12" r="5"></circle>
+                <line x1="12" y1="1" x2="12" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="23"></line>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                <line x1="1" y1="12" x2="3" y2="12"></line>
+                <line x1="21" y1="12" x2="23" y2="12"></line>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+              </svg>
+            </template>
+            <template x-if="!darkMode">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+              </svg>
+            </template>
+          </button>
+
+          <button
+            id="btn-settings"
+            type="button"
+            @click="openSettings()"
+            aria-label="Ajustes do livro e backup"
+            title="Ajustes do livro, sumário e backup"
+            class="p-2.5 rounded-lg border transition-colors"
+            style="border-color: var(--border-hairline); color: var(--ink-secondary); background-color: var(--bg-surface);"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+      <div class="double-rule mt-4"></div>
+    </header>
+
+    <!-- Notificação / Feedback Inline Discreto -->
+    <div
+      x-show="toast.visible"
+      x-cloak
+      role="status"
+      class="mb-4 px-4 py-2.5 rounded-lg border text-sm flex items-center justify-between fade-up"
+      :style="{
+        backgroundColor: toast.tone === 'success' ? 'var(--forest-soft)' : toast.tone === 'error' ? 'var(--crimson-soft)' : 'var(--bg-surface)',
+        borderColor: toast.tone === 'success' ? 'var(--forest)' : toast.tone === 'error' ? 'var(--crimson)' : 'var(--border-hairline)',
+        color: 'var(--ink-primary)'
+      }"
+    >
+      <span x-text="toast.message"></span>
+      <button type="button" @click="toast.visible = false" class="ml-3 text-xs uppercase tracking-wider opacity-70 hover:opacity-100">Fechar</button>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- ESTADO VAZIO + TUTORIAL EDITORIAL DE PRIMEIROS PASSOS     -->
+    <!-- ========================================================= -->
+    <section x-show="books.length === 0" x-cloak class="editorial-card rounded-xl p-6 sm:p-8 space-y-6 fade-up">
+      <div class="space-y-2 pb-5 border-b" style="border-color: var(--border-hairline);">
+        <p class="text-[11px] uppercase tracking-[0.18em] font-medium" style="color: var(--crimson);">
+          Estante vazia · Primeiros passos
+        </p>
+        <h2 class="font-serif text-3xl sm:text-4xl font-semibold leading-tight">
+          Comece sua próxima leitura
+        </h2>
+        <p class="text-sm leading-relaxed max-w-xl" style="color: var(--ink-secondary);">
+          Este caderno transforma qualquer livro físico ou digital em metas diárias realistas de páginas, mapeia seus capítulos e guarda suas notas de margem.
+        </p>
+      </div>
+
+      <!-- Tutorial em 3 Passos -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="rounded-xl p-4 border space-y-2" style="background-color: var(--bg-paper); border-color: var(--border-hairline);">
+          <span class="font-serif text-2xl font-semibold tabular" style="color: var(--crimson);">01.</span>
+          <h3 class="text-sm font-semibold">Fotografe o sumário</h3>
+          <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+            Envie 1 ou mais fotos das páginas do sumário. A IA lê os capítulos, títulos, páginas iniciais e filtra automaticamente prefácios ou índices extras.
+          </p>
+        </div>
+
+        <div class="rounded-xl p-4 border space-y-2" style="background-color: var(--bg-paper); border-color: var(--border-hairline);">
+          <span class="font-serif text-2xl font-semibold tabular" style="color: var(--gold);">02.</span>
+          <h3 class="text-sm font-semibold">Defina seu prazo</h3>
+          <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+            Confirme a primeira e a última página do texto e escolha sua data limite. O motor calcula exatamente até qual página ler hoje para terminar no prazo.
+          </p>
+        </div>
+
+        <div class="rounded-xl p-4 border space-y-2" style="background-color: var(--bg-paper); border-color: var(--border-hairline);">
+          <span class="font-serif text-2xl font-semibold tabular" style="color: var(--forest);">03.</span>
+          <h3 class="text-sm font-semibold">Registre e anote</h3>
+          <p class="text-xs leading-relaxed" style="color: var(--ink-secondary);">
+            Após ler, digite apenas onde parou e salve uma nota de margem opcional. Acompanhe o ritmo real, o mapa de capítulos e o calendário diário.
+          </p>
+        </div>
+      </div>
+
+      <!-- Ações Principais do Onboarding -->
+      <div class="pt-2 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          @click="openBookEditor('new')"
+          class="btn-crimson rounded-lg px-5 py-3 text-xs uppercase tracking-wider font-medium inline-flex items-center gap-2"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+            <circle cx="12" cy="13" r="4"></circle>
+          </svg>
+          <span>Adicionar livro por foto (IA)</span>
+        </button>
+
+        <button
+          type="button"
+          @click="openBookEditor('new'); $nextTick(() => $refs.edTitleRef?.focus())"
+          class="rounded-lg px-4 py-3 text-xs uppercase tracking-wider font-medium border transition-colors"
+          style="border-color: var(--border-strong); color: var(--ink-primary); background-color: var(--bg-paper);"
+        >
+          Cadastrar manualmente
+        </button>
+
+        <label
+          class="rounded-lg px-4 py-3 text-xs uppercase tracking-wider font-medium border cursor-pointer transition-colors"
+          style="border-color: var(--border-hairline); color: var(--ink-secondary);"
+        >
+          Importar .json
+          <input type="file" accept="application/json,.json" class="hidden" @change="importBackupJson($event)" />
+        </label>
+      </div>
+
+      <div class="pt-3 border-t flex flex-wrap items-center justify-between gap-2 text-xs" style="border-color: var(--border-hairline); color: var(--ink-muted);">
+        <span>Quer explorar os gráficos antes de cadastrar seu livro?</span>
+        <button
+          type="button"
+          @click="loadSampleBook()"
+          class="underline underline-offset-4 font-medium hover:opacity-80"
+          style="color: var(--crimson);"
+        >
+          Carregar exemplo clássico (Anna Kariênina)
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- CONTEÚDO DO LIVRO ATIVO                                   -->
+    <!-- ========================================================= -->
+    <template x-if="books.length > 0 && metrics">
+      <div>
+        <!-- ======================================================= -->
+        <!-- BLOCO 1: O ESSENCIAL DE HOJE + REGISTRO RÁPIDO          -->
+        <!-- ======================================================= -->
+        <section class="editorial-card rounded-xl p-5 sm:p-7 mb-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b" style="border-color: var(--border-hairline);">
+            <div class="flex items-center gap-2 text-xs uppercase tracking-[0.16em]" style="color: var(--ink-secondary);">
+              <span x-text="todayDateLabel">—</span>
+            </div>
+            <div class="text-xs uppercase tracking-[0.16em] tabular font-medium" :style="{ color: countdownInfo.color }" x-text="countdownInfo.text">
+              —
+            </div>
+          </div>
+
+          <!-- Métricas Principais de Decisão -->
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-6 py-6 items-center">
+            <div class="sm:col-span-7">
+              <p class="text-[11px] uppercase tracking-[0.18em] mb-1.5" style="color: var(--ink-muted);" x-text="heroGoal.kicker">
+                Meta de hoje
+              </p>
+              <div class="flex items-baseline gap-3 flex-wrap">
+                <span class="font-serif text-5xl sm:text-6xl font-semibold tabular leading-none" x-text="heroGoal.primary">
+                  —
+                </span>
+                <span class="text-sm font-medium tabular" :style="{ color: heroGoal.deltaColor }" x-text="heroGoal.delta">
+                  —
+                </span>
+              </div>
+              <p class="text-sm mt-2.5 leading-relaxed" style="color: var(--ink-secondary);" x-text="heroGoal.subtext">
+                —
+              </p>
+            </div>
+
+            <!-- Status do Cronograma & Previsão -->
+            <div class="sm:col-span-5 sm:border-l sm:pl-6 flex flex-col gap-3.5" style="border-color: var(--border-hairline);">
+              <div>
+                <p class="text-[11px] uppercase tracking-[0.18em]" style="color: var(--ink-muted);">Posição no cronograma</p>
+                <div class="mt-1 flex items-center gap-2">
+                  <span class="w-2 h-2 rounded-full inline-block" :style="{ backgroundColor: scheduleStatus.dot }"></span>
+                  <span class="text-sm font-medium tabular" :style="{ color: scheduleStatus.color }" x-text="scheduleStatus.text">—</span>
+                </div>
+              </div>
+
+              <div>
+                <p class="text-[11px] uppercase tracking-[0.18em]" style="color: var(--ink-muted);">Previsão de término</p>
+                <p class="text-sm font-medium mt-0.5 tabular" x-text="projectionInfo.label">—</p>
+                <p class="text-xs mt-0.5" :style="{ color: projectionInfo.color }" x-text="projectionInfo.sub">—</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Formulário de Registro de Leitura -->
+          <div class="pt-5 border-t" style="border-color: var(--border-hairline);">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div class="inline-flex rounded-lg p-0.5 border text-xs" style="background-color: var(--bg-paper); border-color: var(--border-hairline);">
+                <button
+                  type="button"
+                  @click="setInputMode('page')"
+                  class="px-3 py-1.5 rounded-md font-medium transition-colors"
+                  :style="inputMode === 'page' ? 'background-color: var(--bg-surface); color: var(--ink-primary); box-shadow: 0 1px 2px rgba(0,0,0,0.06);' : 'background-color: transparent; color: var(--ink-muted);'"
+                >
+                  Parei na página
+                </button>
+                <button
+                  type="button"
+                  @click="setInputMode('delta')"
+                  class="px-3 py-1.5 rounded-md font-medium transition-colors"
+                  :style="inputMode === 'delta' ? 'background-color: var(--bg-surface); color: var(--ink-primary); box-shadow: 0 1px 2px rgba(0,0,0,0.06);' : 'background-color: transparent; color: var(--ink-muted);'"
+                >
+                  + Páginas lidas
+                </button>
+              </div>
+
+              <div class="flex items-center gap-2 text-xs" style="color: var(--ink-muted);">
+                <label for="input-date" class="uppercase tracking-[0.12em]">Data</label>
+                <input id="input-date" type="date" x-model="logDate" class="editorial-input rounded-md px-2 py-1 text-xs tabular" />
+              </div>
+            </div>
+
+            <form @submit.prevent="handleLogSubmit()" class="space-y-3" novalidate>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <div class="relative flex-1">
+                  <input
+                    id="input-pages"
+                    x-ref="inputPagesRef"
+                    x-model="logPagesInput"
+                    type="number"
+                    inputmode="numeric"
+                    :min="inputMode === 'page' ? activeBook.firstPage : 1"
+                    :max="inputMode === 'page' ? activeBook.lastPage : Math.max(1, metrics.remainingPages)"
+                    :placeholder="inputPlaceholder"
+                    class="editorial-input w-full rounded-lg px-4 py-3 text-lg font-medium tabular"
+                    aria-label="Número de páginas"
+                  />
+                  <span
+                    class="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-xs tabular"
+                    style="color: var(--ink-muted);"
+                    x-text="inputHintText"
+                  >
+                    —
+                  </span>
+                </div>
+
+                <button
+                  type="submit"
+                  class="btn-crimson rounded-lg px-6 py-3 text-sm font-medium tracking-wide whitespace-nowrap min-h-[48px]"
+                >
+                  Registrar leitura
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between">
+                <button
+                  type="button"
+                  @click="showNoteField = !showNoteField; if (showNoteField) $nextTick(() => $refs.inputNoteRef?.focus())"
+                  class="text-xs flex items-center gap-1.5 transition-opacity hover:opacity-100 opacity-75"
+                  style="color: var(--ink-secondary);"
+                >
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                  </svg>
+                  <span x-text="showNoteField ? 'Ocultar nota de margem' : 'Adicionar nota de margem'">Adicionar nota de margem</span>
+                </button>
+
+                <button
+                  x-show="heroGoal.showQuickGoal"
+                  type="button"
+                  @click="fillQuickGoal()"
+                  class="text-xs tabular underline underline-offset-4 transition-opacity hover:opacity-100 opacity-80"
+                  style="color: var(--crimson);"
+                >
+                  Preencher meta de hoje
+                </button>
+              </div>
+
+              <div x-show="showNoteField" x-cloak class="pt-1">
+                <input
+                  id="input-note"
+                  x-ref="inputNoteRef"
+                  x-model="logNote"
+                  type="text"
+                  maxlength="180"
+                  placeholder="Uma impressão, capítulo marcante ou trecho (opcional)..."
+                  class="editorial-input w-full rounded-lg px-3.5 py-2.5 font-serif italic text-base"
+                />
+              </div>
+
+              <p x-show="formError" x-cloak class="text-xs font-medium" style="color: var(--crimson);" x-text="formError"></p>
+            </form>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- BLOCO 2: MAPA ESTRUTURAL DINÂMICO DO LIVRO              -->
+        <!-- ======================================================= -->
+        <section class="editorial-card rounded-xl p-5 sm:p-6 mb-6">
+          <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <p
+                  class="text-[11px] uppercase tracking-[0.18em]"
+                  style="color: var(--ink-muted);"
+                  x-text="realSectionsCount > 0 ? `Estrutura da obra (${realSectionsCount} ${realSectionsCount === 1 ? 'divisão' : 'divisões'})` : 'Progresso da obra'"
+                >
+                  Estrutura da obra
+                </p>
+                <button
+                  type="button"
+                  @click="openBookEditor('edit', activeBook)"
+                  class="text-[11px] underline underline-offset-4 opacity-70 hover:opacity-100"
+                  style="color: var(--crimson);"
+                >
+                  Personalizar sumário
+                </button>
+              </div>
+              <h2
+                class="font-serif text-xl sm:text-2xl font-semibold mt-0.5 leading-snug"
+                x-text="metrics.remainingPages === 0 ? `Obra completa · ${metrics.totalReadingPages} páginas` : formatHeading(metrics.currentSection)"
+              >
+                —
+              </h2>
+            </div>
+
+            <div class="text-right tabular shrink-0">
+              <span class="font-serif text-2xl font-semibold" x-text="metrics.pagesReadTotal > 0 ? `p. ${metrics.currentPage}` : '0'">0</span>
+              <span class="text-sm" style="color: var(--ink-muted);">
+                / <span x-text="metrics.pagesReadTotal > 0 ? `${metrics.pagesReadTotal} de ${metrics.totalReadingPages}` : `${metrics.totalReadingPages}`">0</span> págs
+              </span>
+              <span
+                class="ml-2 text-xs px-2 py-0.5 rounded font-medium"
+                style="background-color: var(--bg-subtle); color: var(--ink-secondary);"
+                x-text="`${metrics.percent.toFixed(1).replace('.0', '')}%`"
+              >0%</span>
+            </div>
+          </div>
+
+          <!-- Barra de Progresso Editorial Segmentada por Capítulos/Partes -->
+          <div class="relative pt-5 pb-2">
+            <div
+              class="absolute top-0 -translate-x-1/2 flex flex-col items-center transition-all duration-300 z-20 pointer-events-none"
+              :style="{ left: `${idealLabelPct}%` }"
+            >
+              <span
+                class="text-[10px] uppercase tracking-wider font-medium whitespace-nowrap tabular"
+                style="color: var(--gold);"
+                x-text="`Hoje · p.${metrics.idealPageToday}`"
+              >
+                Hoje
+              </span>
+            </div>
+
+            <div class="relative h-8 rounded-md overflow-hidden flex border" style="background-color: var(--bg-paper); border-color: var(--border-hairline);">
+              <div
+                class="absolute inset-y-0 left-0 transition-all duration-500 ease-out pointer-events-none"
+                :style="{ width: `${metrics.percent}%` }"
+                style="background-color: var(--crimson); opacity: 0.88;"
+              ></div>
+
+              <div
+                class="absolute inset-y-0 w-[2px] z-20 pointer-events-none transition-all duration-300"
+                :style="{ left: `${idealPct}%` }"
+                style="background-color: var(--gold);"
+              ></div>
+
+              <div class="relative z-10 flex w-full h-full">
+                <template x-for="(sec, idx) in metrics.sections" :key="sec.id || idx">
+                  <button
+                    type="button"
+                    @click="toggleSectionSelection(idx)"
+                    :title="`${formatHeading(sec)} (págs. ${sec.startPage}–${sec.endPage} · ${sec.pagesCount} págs)`"
+                    class="h-full flex items-center justify-center text-[11px] font-serif font-semibold tracking-wider transition-colors focus:outline-none overflow-hidden"
+                    :style="{
+                      width: `${segmentWidthPct(sec)}%`,
+                      borderLeft: idx > 0 ? (metrics.sections.length > 25 ? '1px solid rgba(140, 130, 117, 0.35)' : '1px solid var(--border-strong)') : 'none',
+                      color: isSegmentCovered(sec) ? '#FAF7F0' : 'var(--ink-secondary)',
+                      boxShadow: selectedSectionIndex === idx ? 'inset 0 0 0 1.5px var(--gold)' : 'none'
+                    }"
+                    x-text="(metrics.sections.length <= 18 && segmentWidthPct(sec) >= 4.2 && !sec.isFallback) ? sec.shortLabel : ''"
+                  ></button>
+                </template>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5 text-xs" style="color: var(--ink-secondary);">
+              <span class="leading-relaxed" x-text="partDetailText">—</span>
+              <div class="flex items-center gap-3 text-[11px] shrink-0" style="color: var(--ink-muted);">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2 rounded-sm inline-block" style="background-color: var(--crimson);"></span>
+                  Sua leitura
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-[2px] h-3 inline-block" style="background-color: var(--gold);"></span>
+                  Meta de hoje
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ======================================================= -->
+        <!-- BLOCO 3: ABAS (RITMO / SUMÁRIO / CADERNO / PLANO)       -->
+        <!-- ======================================================= -->
+        <section class="editorial-card rounded-xl overflow-hidden">
+          <div class="flex border-b overflow-x-auto" style="border-color: var(--border-hairline); background-color: var(--bg-paper);">
+            <button
+              type="button"
+              @click="activeTab = 'pace'"
+              class="flex-1 py-3.5 px-2 text-[11px] sm:text-xs uppercase tracking-[0.14em] font-medium border-b-2 transition-colors whitespace-nowrap"
+              :style="{ borderBottomColor: activeTab === 'pace' ? 'var(--crimson)' : 'transparent', color: activeTab === 'pace' ? 'var(--ink-primary)' : 'var(--ink-muted)' }"
+            >
+              Ritmo
+            </button>
+            <button
+              type="button"
+              @click="activeTab = 'toc'"
+              class="flex-1 py-3.5 px-2 text-[11px] sm:text-xs uppercase tracking-[0.14em] font-medium border-b-2 transition-colors whitespace-nowrap"
+              :style="{ borderBottomColor: activeTab === 'toc' ? 'var(--crimson)' : 'transparent', color: activeTab === 'toc' ? 'var(--ink-primary)' : 'var(--ink-muted)' }"
+            >
+              Sumário <span class="ml-0.5 opacity-60 tabular" x-text="`(${realSectionsCount})`">(0)</span>
+            </button>
+            <button
+              type="button"
+              @click="activeTab = 'log'"
+              class="flex-1 py-3.5 px-2 text-[11px] sm:text-xs uppercase tracking-[0.14em] font-medium border-b-2 transition-colors whitespace-nowrap"
+              :style="{ borderBottomColor: activeTab === 'log' ? 'var(--crimson)' : 'transparent', color: activeTab === 'log' ? 'var(--ink-primary)' : 'var(--ink-muted)' }"
+            >
+              Caderno <span class="ml-0.5 opacity-60 tabular" x-text="`(${metrics.sorted.length})`">(0)</span>
+            </button>
+            <button
+              type="button"
+              @click="activeTab = 'calendar'"
+              class="flex-1 py-3.5 px-2 text-[11px] sm:text-xs uppercase tracking-[0.14em] font-medium border-b-2 transition-colors whitespace-nowrap"
+              :style="{ borderBottomColor: activeTab === 'calendar' ? 'var(--crimson)' : 'transparent', color: activeTab === 'calendar' ? 'var(--ink-primary)' : 'var(--ink-muted)' }"
+            >
+              Plano
+            </button>
+          </div>
+
+          <!-- ABA 1: RITMO & CURVA DE LEITURA -->
+          <div x-show="activeTab === 'pace'" class="p-5 sm:p-6">
+            <div class="grid grid-cols-3 gap-3 pb-5 mb-5 border-b" style="border-color: var(--border-hairline);">
+              <div>
+                <p class="text-[10px] sm:text-[11px] uppercase tracking-[0.14em]" style="color: var(--ink-muted);">Média real</p>
+                <p class="font-serif text-2xl sm:text-3xl font-semibold tabular mt-0.5" x-text="metrics.avgPace > 0 ? metrics.avgPace.toFixed(1).replace('.', ',') : '—'">—</p>
+                <p class="text-[11px]" style="color: var(--ink-muted);">págs / dia</p>
+              </div>
+              <div>
+                <p class="text-[10px] sm:text-[11px] uppercase tracking-[0.14em]" style="color: var(--ink-muted);">Necessário</p>
+                <p class="font-serif text-2xl sm:text-3xl font-semibold tabular mt-0.5" x-text="metrics.neededPace">—</p>
+                <p class="text-[11px]" style="color: var(--ink-muted);">págs / dia</p>
+              </div>
+              <div>
+                <p class="text-[10px] sm:text-[11px] uppercase tracking-[0.14em]" style="color: var(--ink-muted);">Restam</p>
+                <p class="font-serif text-2xl sm:text-3xl font-semibold tabular mt-0.5" x-text="metrics.remainingPages">—</p>
+                <p class="text-[11px]" style="color: var(--ink-muted);">páginas</p>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <p class="text-xs uppercase tracking-[0.14em]" style="color: var(--ink-secondary);">
+                  Trajetória até <span x-text="formatShortDate(activeBook.targetDate)">—</span>
+                </p>
+                <div class="flex items-center gap-4 text-[11px]" style="color: var(--ink-muted);">
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-4 border-t border-dashed inline-block" style="border-color: var(--gold);"></span>
+                    Ideal
+                  </span>
+                  <span class="inline-flex items-center gap-1.5">
+                    <span class="w-4 border-t-2 inline-block" style="border-color: var(--crimson);"></span>
+                    Real
+                  </span>
+                </div>
+              </div>
+
+              <div class="w-full overflow-hidden">
+                <svg viewBox="0 0 640 220" class="w-full h-auto block" role="img" aria-label="Gráfico de progresso de leitura" x-html="paceChartSvgMarkup"></svg>
+              </div>
+              <p class="text-base mt-2.5 italic font-serif" style="color: var(--ink-muted);" x-text="chartFootnote"></p>
+            </div>
+          </div>
+
+          <!-- ABA 2: SUMÁRIO COMPLETO DO LIVRO -->
+          <div x-show="activeTab === 'toc'" x-cloak class="p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-3 border-b" style="border-color: var(--border-hairline);">
+              <div>
+                <p class="text-xs uppercase tracking-[0.14em]" style="color: var(--ink-secondary);">
+                  Capítulos e divisões cadastrados
+                </p>
+                <p
+                  class="text-xs mt-0.5"
+                  style="color: var(--ink-muted);"
+                  x-text="realSectionsCount > 0 ? `${completedSectionsCount} de ${metrics.sections.length} concluídas · págs. ${activeBook.firstPage}–${activeBook.lastPage}` : 'Sem divisões cadastradas — envie uma foto do sumário para personalizar.'"
+                >—</p>
+              </div>
+              <button
+                type="button"
+                @click="openBookEditor('edit', activeBook)"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-medium transition-colors"
+                style="border-color: var(--border-strong); color: var(--ink-primary); background-color: var(--bg-paper);"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                  <circle cx="12" cy="13" r="4"></circle>
+                </svg>
+                Escanear / Editar sumário
+              </button>
+            </div>
+
+            <ul class="divide-y" style="border-color: var(--border-hairline);">
+              <template x-for="(sec, idx) in metrics.sections" :key="sec.id || idx">
+                <li class="py-3 flex items-center justify-between gap-3" style="border-color: var(--border-hairline);">
+                  <div class="min-w-0 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span
+                        class="w-2 h-2 rounded-full shrink-0"
+                        :style="{
+                          backgroundColor: sectionProgress(sec).isCompleted ? 'var(--forest)' : sectionProgress(sec).isCurrent ? 'var(--crimson)' : 'var(--border-strong)'
+                        }"
+                      ></span>
+                      <span
+                        class="text-sm font-medium"
+                        :style="sectionProgress(sec).isCompleted ? 'color: var(--ink-secondary)' : ''"
+                        x-text="formatHeading(sec)"
+                      ></span>
+
+                      <template x-if="sectionProgress(sec).isCurrent">
+                        <span
+                          class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-medium"
+                          style="background-color: var(--crimson-soft); color: var(--crimson);"
+                          x-text="`Lendo · ${sectionProgress(sec).pct}%`"
+                        ></span>
+                      </template>
+                      <template x-if="!sectionProgress(sec).isCurrent && sectionProgress(sec).isCompleted">
+                        <span
+                          class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-medium"
+                          style="background-color: var(--forest-soft); color: var(--forest);"
+                        >Lido</span>
+                      </template>
+                    </div>
+
+                    <template x-if="sectionProgress(sec).isCurrent">
+                      <div class="mt-2 h-1.5 w-full max-w-[220px] rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+                        <div class="h-full rounded-full" :style="{ width: `${sectionProgress(sec).pct}%` }" style="background-color: var(--crimson);"></div>
+                      </div>
+                    </template>
+                  </div>
+
+                  <div class="text-right shrink-0 tabular">
+                    <p class="text-xs font-medium" style="color: var(--ink-secondary);" x-text="`p. ${sec.startPage}–${sec.endPage}`"></p>
+                    <p
+                      class="text-[11px]"
+                      style="color: var(--ink-muted);"
+                      x-text="`${sec.pagesCount} ${sec.pagesCount === 1 ? 'pág' : 'págs'}${sec.subchaptersCount > 0 ? ` · ${sec.subchaptersCount} caps` : ''}`"
+                    ></p>
+                  </div>
+                </li>
+              </template>
+            </ul>
+          </div>
+
+          <!-- ABA 3: CADERNO DE SESSÕES (HISTÓRICO & MARGINALIA) -->
+          <div x-show="activeTab === 'log'" x-cloak class="p-5 sm:p-6">
+            <div x-show="metrics.sorted.length === 0" class="py-10 text-center">
+              <p class="font-serif italic text-xl" style="color: var(--ink-secondary);">
+                Nenhuma página registrada ainda.
+              </p>
+              <p class="text-xs mt-1.5" style="color: var(--ink-muted);">
+                Cada sessão registrada aparecerá aqui com o intervalo de páginas, o capítulo e suas notas de margem.
+              </p>
+            </div>
+
+            <ul x-show="metrics.sorted.length > 0" class="divide-y" style="border-color: var(--border-hairline);">
+              <template x-for="session in reversedSessions" :key="session.id">
+                <li class="py-3.5 flex items-start justify-between gap-4" style="border-color: var(--border-hairline);">
+                  <div class="min-w-0">
+                    <div class="flex items-center flex-wrap gap-x-2.5 gap-y-0.5 text-sm">
+                      <span class="font-medium" x-text="formatShortDate(session.date)"></span>
+                      <span class="tabular text-xs" style="color: var(--ink-muted);" x-text="`p. ${session.startPage} → ${session.endPage}`"></span>
+                      <span
+                        class="tabular text-xs font-medium px-2 py-0.5 rounded"
+                        style="background-color: var(--crimson-soft); color: var(--crimson);"
+                        x-text="`+${session.pagesRead} págs`"
+                      ></span>
+                    </div>
+
+                    <p x-show="session.sectionHeading" class="text-[11px] mt-0.5" style="color: var(--ink-muted);" x-text="session.sectionHeading"></p>
+                    <p x-show="session.note" class="font-serif italic text-base mt-1 leading-snug" style="color: var(--ink-secondary);" x-text="`“${session.note}”`"></p>
+                  </div>
+
+                  <button
+                    type="button"
+                    @click="removeSession(session.id)"
+                    title="Remover este registro"
+                    class="text-xs px-2 py-1 rounded opacity-55 hover:opacity-100 transition-opacity shrink-0"
+                    style="color: var(--ink-secondary);"
+                  >
+                    Remover
+                  </button>
+                </li>
+              </template>
+            </ul>
+          </div>
+
+          <!-- ABA 4: PLANO DIÁRIO (CALENDÁRIO ATÉ O PRAZO) -->
+          <div x-show="activeTab === 'calendar'" x-cloak class="p-5 sm:p-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <p class="text-xs uppercase tracking-[0.14em]" style="color: var(--ink-secondary);">
+                Mapa do prazo · <span x-text="`${formatShortDate(activeBook.startDate)} — ${formatShortDate(activeBook.targetDate)}`">—</span>
+              </p>
+              <div class="flex items-center gap-3 text-[11px]" style="color: var(--ink-muted);">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-sm inline-block" style="background-color: var(--forest);"></span>
+                  Lido
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-sm border inline-block" style="border-color: var(--crimson);"></span>
+                  Hoje
+                </span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+              <template x-for="cell in calendarCells" :key="cell.date">
+                <div
+                  class="rounded-lg p-2.5 border flex flex-col justify-between min-h-[68px] transition-colors"
+                  :style="{
+                    borderColor: cell.isToday ? 'var(--crimson)' : cell.pagesOnDay > 0 ? 'var(--forest)' : 'var(--border-hairline)',
+                    backgroundColor: cell.isToday ? 'var(--crimson-soft)' : cell.pagesOnDay > 0 ? 'var(--forest-soft)' : 'var(--bg-paper)'
+                  }"
+                >
+                  <div class="flex items-baseline justify-between">
+                    <span class="text-xs font-semibold tabular" x-text="cell.dayNum"></span>
+                    <span class="text-[10px] uppercase" style="color: var(--ink-muted);" x-text="cell.monthShort"></span>
+                  </div>
+                  <div class="mt-2 tabular">
+                    <span class="text-[11px]" :class="cell.bottomWeight" :style="{ color: cell.bottomColor }" x-text="cell.bottomText"></span>
+                  </div>
+                </div>
+              </template>
+            </div>
+
+            <p class="text-xs mt-4" style="color: var(--ink-muted);">
+              Nos dias futuros, o número inferior indica a página-alvo projetada mantendo o ritmo necessário atual.
+            </p>
+          </div>
+        </section>
+
+        <!-- Rodapé Editorial Discreto -->
+        <footer class="mt-8 text-center space-y-1.5">
+          <p x-show="activeBook.quote" class="font-serif italic text-sm" style="color: var(--ink-muted);" x-text="activeBook.quote"></p>
+          <p class="text-[11px] tracking-wide" style="color: var(--ink-muted); opacity: 0.8;" x-text="colophonText"></p>
+        </footer>
+      </div>
+    </template>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: ESTANTE / BIBLIOTECA DE LIVROS                   -->
+  <!-- ========================================================= -->
+  <div
+    x-show="libraryModalOpen"
+    x-cloak
+    @click.self="closeLibraryModal()"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+  >
+    <div class="editorial-card rounded-xl w-full max-w-lg max-h-[88vh] flex flex-col shadow-2xl fade-up" role="dialog" aria-modal="true" aria-labelledby="library-title">
+      <div class="flex items-center justify-between px-6 py-4 border-b shrink-0" style="border-color: var(--border-hairline);">
+        <div>
+          <p class="text-[10px] uppercase tracking-[0.18em]" style="color: var(--ink-muted);">Minha Biblioteca</p>
+          <h3 id="library-title" class="font-serif text-2xl font-semibold leading-tight">Estante de Leituras</h3>
+        </div>
+        <button type="button" @click="closeLibraryModal()" class="p-1.5 rounded-md opacity-70 hover:opacity-100" aria-label="Fechar estante">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-3">
+        <div x-show="books.length === 0" class="py-8 text-center space-y-2">
+          <p class="font-serif italic text-lg" style="color: var(--ink-secondary);">Sua estante ainda está vazia.</p>
+          <p class="text-xs" style="color: var(--ink-muted);">Clique abaixo para adicionar seu primeiro livro por foto ou manualmente.</p>
+        </div>
+
+        <template x-for="book in books" :key="book.id">
+          <div
+            class="rounded-xl p-4 border transition-colors"
+            :style="{
+              backgroundColor: book.id === activeBookId ? 'var(--crimson-soft)' : 'var(--bg-paper)',
+              borderColor: book.id === activeBookId ? 'var(--crimson)' : 'var(--border-hairline)'
+            }"
+          >
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1 cursor-pointer" @click="selectBook(book.id)">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h4 class="font-serif text-xl font-semibold leading-tight" x-text="book.title"></h4>
+                  <span
+                    x-show="book.id === activeBookId"
+                    class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded font-medium"
+                    style="background-color: var(--crimson); color: #FAF7F0;"
+                  >
+                    Lendo
+                  </span>
+                </div>
+                <p
+                  class="text-xs mt-1"
+                  style="color: var(--ink-secondary);"
+                  x-text="`${book.author ? book.author + ' · ' : ''}p. ${book.firstPage}–${book.lastPage} · ${bookRealSectionsCount(book)} ${bookRealSectionsCount(book) === 1 ? 'capítulo' : 'capítulos'}`"
+                ></p>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  @click.stop="closeLibraryModal(); openBookEditor('edit', book)"
+                  class="px-2.5 py-1 rounded-md border text-[11px]"
+                  style="border-color: var(--border-hairline); background-color: var(--bg-surface); color: var(--ink-secondary);"
+                >
+                  Editar
+                </button>
+                <button
+                  type="button"
+                  @click.stop="pendingDeleteBookId = (pendingDeleteBookId === book.id ? null : book.id)"
+                  class="px-2 py-1 rounded-md text-[11px] opacity-65 hover:opacity-100"
+                  style="color: var(--crimson);"
+                >
+                  Excluir
+                </button>
+              </div>
+            </div>
+
+            <div class="mt-3 cursor-pointer" @click="selectBook(book.id)">
+              <div class="flex items-center justify-between text-[11px] tabular mb-1" style="color: var(--ink-muted);">
+                <span x-text="bookCardMetrics(book).pagesReadTotal > 0 ? `p. ${bookCardMetrics(book).currentPage} (${bookCardMetrics(book).percent.toFixed(0)}%)` : 'Ainda não iniciado'"></span>
+                <span x-text="`Meta: ${formatShortDate(book.targetDate)}`"></span>
+              </div>
+              <div class="h-1.5 rounded-full overflow-hidden" style="background-color: var(--bg-subtle);">
+                <div class="h-full rounded-full" :style="{ width: `${bookCardMetrics(book).percent}%` }" style="background-color: var(--crimson);"></div>
+              </div>
+            </div>
+
+            <!-- Confirmação inline para excluir livro -->
+            <div
+              x-show="pendingDeleteBookId === book.id"
+              class="mt-3 pt-3 border-t flex items-center justify-between gap-2 text-xs"
+              style="border-color: var(--crimson);"
+            >
+              <span>Remover este livro e todo o seu histórico?</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" @click="confirmDeleteBook(book.id)" class="btn-crimson px-2.5 py-1 rounded text-[11px] font-medium">Confirmar</button>
+                <button type="button" @click="pendingDeleteBookId = null" class="px-2.5 py-1 rounded border text-[11px]" style="border-color: var(--border-hairline);">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <div class="px-6 py-4 border-t shrink-0 flex flex-wrap items-center justify-between gap-2" style="border-color: var(--border-hairline); background-color: var(--bg-paper);">
+        <span class="text-xs" style="color: var(--ink-muted);" x-text="dbReady ? 'Sincronizado no banco de dados' : 'Salvo localmente (SQL pendente)'"></span>
+        <button
+          type="button"
+          @click="closeLibraryModal(); openBookEditor('new')"
+          class="btn-crimson px-4 py-2.5 rounded-lg text-xs uppercase tracking-wider font-medium inline-flex items-center gap-1.5"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          Adicionar novo livro
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: NOVO LIVRO / LEITOR DE SUMÁRIO POR FOTO (IA)     -->
+  <!-- ========================================================= -->
+  <div
+    x-show="editorModalOpen"
+    x-cloak
+    @click.self="closeBookEditor()"
+    class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-[2px]"
+  >
+    <div class="editorial-card rounded-xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl fade-up" role="dialog" aria-modal="true" aria-labelledby="editor-modal-title">
+      <div class="flex items-center justify-between px-5 sm:px-6 py-4 border-b shrink-0" style="border-color: var(--border-hairline);">
+        <div>
+          <p
+            class="text-[10px] uppercase tracking-[0.18em]"
+            style="color: var(--crimson);"
+            x-text="editor.mode === 'edit' ? 'Personalizar Obra & Sumário' : 'Leitor de Sumário com IA'"
+          >
+            Leitor de Sumário com IA
+          </p>
+          <h3
+            id="editor-modal-title"
+            class="font-serif text-2xl font-semibold leading-tight"
+            x-text="editor.mode === 'edit' ? `Editar: ${editor.title || 'Livro'}` : 'Adicionar Novo Livro'"
+          >
+            Novo Livro
+          </h3>
+        </div>
+        <button type="button" @click="closeBookEditor()" class="p-1.5 rounded-md opacity-70 hover:opacity-100" aria-label="Fechar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
+        <!-- ETAPA A: UPLOAD DE FOTO(S) DO SUMÁRIO -->
+        <div class="space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs uppercase tracking-[0.16em] font-medium" style="color: var(--ink-secondary);">
+              1. Foto do sumário (opcional — aceita várias páginas)
+            </label>
+            <span class="text-[11px]" style="color: var(--ink-muted);">JPG, PNG ou WebP</span>
+          </div>
+
+          <input
+            x-ref="tocPhotoInput"
+            type="file"
+            accept="image/*"
+            multiple
+            class="hidden"
+            @change="handlePhotoFilesSelected($event.target.files)"
+          />
+
+          <div
+            x-show="editor.photos.length === 0"
+            @click="$refs.tocPhotoInput.click()"
+            @dragover.prevent="editorDragOver = true"
+            @dragleave="editorDragOver = false"
+            @drop.prevent="handlePhotoDrop($event)"
+            :class="{ 'drag-over': editorDragOver }"
+            class="drop-zone rounded-xl p-4 sm:p-5 text-center cursor-pointer"
+          >
+            <div class="flex flex-col items-center gap-2">
+              <div class="w-10 h-10 rounded-full flex items-center justify-center" style="background-color: var(--crimson-soft); color: var(--crimson);">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+                  <circle cx="12" cy="13" r="4"></circle>
+                </svg>
+              </div>
+              <p class="text-sm font-medium">Toque para fotografar ou enviar fotos do sumário</p>
+              <p class="text-xs max-w-md" style="color: var(--ink-muted);">
+                Se o sumário ocupar 2 ou mais páginas do livro, selecione todas as fotos de uma vez na ordem — a IA junta os capítulos automaticamente.
+              </p>
+            </div>
+          </div>
+
+          <div x-show="editor.photos.length > 0" class="space-y-3">
+            <div class="flex flex-wrap gap-2.5">
+              <template x-for="(photo, idx) in editor.photos" :key="photo.id">
+                <div class="relative w-20 h-24 rounded-lg overflow-hidden border group" style="border-color: var(--border-hairline);">
+                  <img :src="photo.dataUrl" :alt="`Página ${idx + 1} do sumário`" class="w-full h-full object-cover" />
+                  <span
+                    class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-medium tabular"
+                    style="background-color: rgba(27,24,21,0.75); color: #FAF7F0;"
+                    x-text="`Pág ${idx + 1}`"
+                  ></span>
+                  <button
+                    type="button"
+                    @click="removeEditorPhoto(photo.id)"
+                    title="Remover foto"
+                    class="absolute top-1 right-1 w-5 h-5 rounded-full flex items-center justify-center text-xs"
+                    style="background-color: rgba(126,29,33,0.9); color: #FAF7F0;"
+                  >×</button>
+                </div>
+              </template>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                @click="handleAnalyzeTocClick()"
+                :disabled="editor.isAnalyzing"
+                class="btn-crimson px-4 py-2.5 rounded-lg text-xs uppercase tracking-wider font-medium inline-flex items-center gap-2"
+              >
+                <span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                  </svg>
+                </span>
+                <span x-text="editor.isAnalyzing ? 'Lendo sumário...' : 'Identificar capítulos e páginas com IA'"></span>
+              </button>
+
+              <button
+                type="button"
+                @click="$refs.tocPhotoInput.click()"
+                :disabled="editor.isAnalyzing"
+                class="px-3 py-2.5 rounded-lg border text-xs transition-colors"
+                style="border-color: var(--border-hairline); color: var(--ink-secondary);"
+              >
+                + Outra página
+              </button>
+
+              <button
+                type="button"
+                @click="clearEditorPhotos()"
+                :disabled="editor.isAnalyzing"
+                class="px-2.5 py-2 text-xs opacity-70 hover:opacity-100"
+                style="color: var(--ink-muted);"
+              >
+                Limpar fotos
+              </button>
+            </div>
+          </div>
+
+          <div
+            x-show="editor.aiMessage"
+            class="px-3.5 py-2.5 rounded-lg border text-xs flex items-center gap-2.5"
+            :style="{
+              backgroundColor: editor.aiTone === 'success' ? 'var(--forest-soft)' : editor.aiTone === 'error' ? 'var(--crimson-soft)' : 'var(--gold-soft)',
+              borderColor: editor.aiTone === 'success' ? 'var(--forest)' : editor.aiTone === 'error' ? 'var(--crimson)' : 'var(--gold)'
+            }"
+          >
+            <span
+              x-show="editor.isAnalyzing"
+              class="w-4 h-4 rounded-full border-2 border-t-transparent animate-spin-slow shrink-0"
+              style="border-color: var(--crimson); border-top-color: transparent;"
+            ></span>
+            <span x-text="editor.aiMessage"></span>
+          </div>
+        </div>
+
+        <!-- ETAPA B: METADADOS E PRAZO DO LIVRO -->
+        <div class="pt-4 border-t space-y-4" style="border-color: var(--border-hairline);">
+          <p class="text-xs uppercase tracking-[0.16em] font-medium" style="color: var(--ink-secondary);">
+            2. Dados da obra e meta de leitura
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="ed-title" class="block text-[11px] uppercase tracking-[0.14em] mb-1" style="color: var(--ink-muted);">
+                Título do livro *
+              </label>
+              <input id="ed-title" x-ref="edTitleRef" x-model="editor.title" type="text" placeholder="Ex: Crime e Castigo" class="editorial-input w-full rounded-lg px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="ed-author" class="block text-[11px] uppercase tracking-[0.14em] mb-1" style="color: var(--ink-muted);">
+                Autor(a)
+              </label>
+              <input id="ed-author" x-model="editor.author" type="text" placeholder="Ex: Fiódor Dostoiévski" class="editorial-input w-full rounded-lg px-3.5 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-1">
+              <label for="ed-edition" class="block text-[11px] uppercase tracking-[0.14em] mb-1" style="color: var(--ink-muted);">
+                Edição / Editora
+              </label>
+              <input id="ed-edition" x-model="editor.edition" type="text" placeholder="Ex: Editora 34" class="editorial-input w-full rounded-lg px-3.5 py-2 text-sm" />
+            </div>
+            <div>
+              <label for="ed-first-page" class="block text-[11px] uppercase tracking-[0.14em] mb-1" style="color: var(--ink-muted);">
+                Página inicial *
+              </label>
+              <input id="ed-first-page" x-model="editor.firstPage" type="number" min="1" max="20000" class="editorial-input w-full rounded-lg px-3.5 py-2 text-sm tabular" />
+            </div>
+            <div>
+              <label for="ed-last-page" class="block text-[11px] uppercase tracking-[0.14em] mb-1" style="color: var(--ink-muted);">
+                Última página do texto *
+              </label>
+              <input id="ed-last-page" x-ref="edLastPageRef" x-model="editor.lastPage" type="number" min="2" max="25000" placeholder="Ex: 560" class="editorial-input w-full rounded-lg px-3.5 py-2 text-sm tabular" />
+            </div>
+          </div>
+
+          <p class="text-[11px] leading-relaxed" style="color: var(--ink-muted);">
+            Dica: o sumário mostra onde o último capítulo <em>começa</em>. Confirme no campo “Última página do texto” onde a leitura realmente termina para calcular as páginas exatas do último capítulo.
+          </p>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="ed-start-date" class="block text-[11px] uppercase tracking-[0.14em] mb-1" style="color: var(--ink-muted);">
+                Início da leitura
+              </label>
+              <input id="ed-start-date" x-model="editor.startDate" type="date" class="editorial-input w-full rounded-lg px-3 py-2 text-sm tabular" />
+            </div>
+            <div>
+              <label for="ed-target-date" class="block text-[11px] uppercase tracking-[0.14em] mb-1" style="color: var(--ink-muted);">
+                Meta de término
+              </label>
+              <input id="ed-target-date" x-model="editor.targetDate" type="date" class="editorial-input w-full rounded-lg px-3 py-2 text-sm tabular" />
+            </div>
+          </div>
+        </div>
+
+        <!-- ETAPA C: CAPÍTULOS / PARTES EXTRAÍDOS E EDITÁVEIS -->
+        <div class="pt-4 border-t space-y-3" style="border-color: var(--border-hairline);">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p class="text-xs uppercase tracking-[0.16em] font-medium" style="color: var(--ink-secondary);">
+                3. Capítulos / Partes do Sumário (<span class="tabular" x-text="editorActiveSectionsCount">0</span> ativos)
+              </p>
+              <p class="text-[11px] mt-0.5" style="color: var(--ink-muted);">
+                Desmarque elementos extras (como prefácio ou notas) se não quiser incluí-los na meta.
+              </p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                @click="sortEditorSections()"
+                class="px-2.5 py-1.5 rounded-md border text-[11px]"
+                style="border-color: var(--border-hairline); color: var(--ink-secondary);"
+              >
+                Ordenar por página
+              </button>
+              <button
+                type="button"
+                @click="addEditorSectionRow()"
+                class="px-2.5 py-1.5 rounded-md border text-[11px] font-medium"
+                style="border-color: var(--crimson); color: var(--crimson); background-color: var(--crimson-soft);"
+              >
+                + Capítulo
+              </button>
+            </div>
+          </div>
+
+          <div x-show="editor.sections.length > 0" class="space-y-2">
+            <template x-for="(sec, idx) in editor.sections" :key="sec.id">
+              <div
+                class="rounded-lg p-2.5 border grid grid-cols-12 gap-2 items-center transition-opacity"
+                :style="{
+                  backgroundColor: sec.included ? 'var(--bg-paper)' : 'var(--bg-subtle)',
+                  borderColor: 'var(--border-hairline)',
+                  opacity: sec.included ? '1' : '0.62'
+                }"
+              >
+                <div class="col-span-1 flex justify-center">
+                  <input
+                    type="checkbox"
+                    :checked="sec.included"
+                    @change="toggleSectionIncluded(sec)"
+                    title="Incluir na meta de leitura"
+                    class="w-4 h-4 accent-[#7E1D21] cursor-pointer"
+                  />
+                </div>
+
+                <div class="col-span-3 sm:col-span-2">
+                  <input
+                    type="text"
+                    x-model="sec.label"
+                    @input="updateSectionLabel(sec, idx)"
+                    placeholder="Cap. 1"
+                    aria-label="Marcador do capítulo"
+                    class="editorial-input w-full rounded px-2 py-1.5 text-xs font-medium"
+                  />
+                </div>
+
+                <div class="col-span-8 sm:col-span-5">
+                  <input
+                    type="text"
+                    x-model="sec.title"
+                    placeholder="Título do capítulo (opcional)"
+                    aria-label="Título do capítulo"
+                    class="editorial-input w-full rounded px-2.5 py-1.5 text-xs"
+                  />
+                </div>
+
+                <div class="col-span-9 sm:col-span-3 flex items-center gap-1.5 pl-7 sm:pl-0">
+                  <span class="text-[11px]" style="color: var(--ink-muted);">p.</span>
+                  <input
+                    type="number"
+                    min="1"
+                    x-model.number="sec.startPage"
+                    placeholder="1"
+                    aria-label="Página inicial do capítulo"
+                    class="editorial-input w-16 rounded px-2 py-1.5 text-xs tabular"
+                  />
+                  <span
+                    class="text-[11px] tabular whitespace-nowrap"
+                    style="color: var(--ink-muted);"
+                    x-text="sec.included ? (editorSectionEndMap[sec.id] ? `–${editorSectionEndMap[sec.id]}` : '–?') : '(fora)'"
+                  ></span>
+                </div>
+
+                <div class="col-span-3 sm:col-span-1 flex justify-end">
+                  <button
+                    type="button"
+                    @click="removeEditorSection(sec.id)"
+                    title="Remover capítulo"
+                    class="p-1.5 rounded opacity-55 hover:opacity-100"
+                    style="color: var(--crimson);"
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div
+            x-show="editor.sections.length === 0"
+            class="py-5 text-center rounded-lg border border-dashed text-xs"
+            style="border-color: var(--border-hairline); color: var(--ink-muted);"
+          >
+            Nenhum capítulo listado ainda. Envie uma foto do sumário acima ou clique em “+ Capítulo” (também funciona sem capítulos, acompanhando apenas por páginas).
+          </div>
+        </div>
+
+        <p x-show="editor.error" class="text-xs font-medium" style="color: var(--crimson);" x-text="editor.error"></p>
+      </div>
+
+      <div class="px-5 sm:px-6 py-4 border-t shrink-0 flex items-center justify-between gap-3" style="border-color: var(--border-hairline); background-color: var(--bg-paper);">
+        <span class="text-xs tabular" style="color: var(--ink-muted);" x-text="editorFooterSummary">—</span>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            @click="closeBookEditor()"
+            class="px-4 py-2 rounded-lg text-xs uppercase tracking-wider border"
+            style="border-color: var(--border-hairline); color: var(--ink-secondary);"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            @click="handleSaveEditor()"
+            class="btn-crimson px-5 py-2.5 rounded-lg text-xs uppercase tracking-wider font-medium"
+            x-text="editor.mode === 'edit' ? 'Salvar alterações' : 'Criar caderno do livro'"
+          >
+            Salvar livro
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: AJUSTES RÁPIDOS & BACKUP                         -->
+  <!-- ========================================================= -->
+  <div
+    x-show="settingsModalOpen"
+    x-cloak
+    @click.self="closeSettings()"
+    class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-[2px]"
+  >
+    <div class="editorial-card rounded-xl w-full max-w-md max-h-[90vh] overflow-y-auto p-6 shadow-2xl fade-up" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-hairline);">
+        <h3 id="settings-title" class="font-serif text-2xl font-semibold">Ajustes & Backup</h3>
+        <button type="button" @click="closeSettings()" class="p-1.5 rounded-md opacity-70 hover:opacity-100" aria-label="Fechar">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <template x-if="activeBook">
+        <div>
+          <div class="mt-4 p-3.5 rounded-lg border flex items-center justify-between gap-3" style="background-color: var(--bg-paper); border-color: var(--border-hairline);">
+            <div>
+              <p class="text-xs font-medium">Sumário e estrutura do livro</p>
+              <p class="text-[11px] mt-0.5" style="color: var(--ink-muted);">Escanear foto do sumário ou editar capítulos</p>
+            </div>
+            <button
+              type="button"
+              @click="closeSettings(); openBookEditor('edit', activeBook)"
+              class="px-3 py-1.5 rounded-lg border text-xs font-medium shrink-0"
+              style="border-color: var(--crimson); color: var(--crimson); background-color: var(--crimson-soft);"
+            >
+              Editar
+            </button>
+          </div>
+
+          <form @submit.prevent="handleSettingsSave()" class="space-y-4 mt-4">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="cfg-first-page" class="block text-xs uppercase tracking-[0.14em] mb-1.5" style="color: var(--ink-secondary);">
+                  Página inicial
+                </label>
+                <input id="cfg-first-page" x-model="settings.firstPage" type="number" min="1" max="20000" required class="editorial-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular" />
+              </div>
+              <div>
+                <label for="cfg-last-page" class="block text-xs uppercase tracking-[0.14em] mb-1.5" style="color: var(--ink-secondary);">
+                  Página final
+                </label>
+                <input id="cfg-last-page" x-model="settings.lastPage" type="number" min="2" max="25000" required class="editorial-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="cfg-start-date" class="block text-xs uppercase tracking-[0.14em] mb-1.5" style="color: var(--ink-secondary);">
+                  Início
+                </label>
+                <input id="cfg-start-date" x-model="settings.startDate" type="date" required class="editorial-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular" />
+              </div>
+              <div>
+                <label for="cfg-target-date" class="block text-xs uppercase tracking-[0.14em] mb-1.5" style="color: var(--ink-secondary);">
+                  Data limite
+                </label>
+                <input id="cfg-target-date" x-model="settings.targetDate" type="date" required class="editorial-input w-full rounded-lg px-3.5 py-2.5 text-sm tabular" />
+              </div>
+            </div>
+
+            <p x-show="settings.error" class="text-xs" style="color: var(--crimson);" x-text="settings.error"></p>
+
+            <div class="flex justify-end gap-2 pt-1">
+              <button type="button" @click="closeSettings()" class="px-4 py-2 rounded-lg text-xs uppercase tracking-wider border" style="border-color: var(--border-hairline); color: var(--ink-secondary);">
+                Cancelar
+              </button>
+              <button type="submit" class="btn-crimson px-5 py-2 rounded-lg text-xs uppercase tracking-wider font-medium">
+                Salvar ajustes
+              </button>
+            </div>
+          </form>
+        </div>
+      </template>
+
+      <div class="mt-6 pt-4 border-t space-y-3" style="border-color: var(--border-hairline);">
+        <p class="text-[11px] uppercase tracking-[0.16em]" style="color: var(--ink-muted);">Backup da biblioteca</p>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            @click="exportBackupJson()"
+            class="flex-1 px-3 py-2 rounded-lg text-xs border transition-colors"
+            style="border-color: var(--border-hairline); color: var(--ink-secondary);"
+          >
+            Exportar .json
+          </button>
+          <label
+            class="flex-1 px-3 py-2 rounded-lg text-xs border text-center cursor-pointer transition-colors"
+            style="border-color: var(--border-hairline); color: var(--ink-secondary);"
+          >
+            Importar .json
+            <input type="file" accept="application/json,.json" class="hidden" @change="importBackupJson($event)" />
+          </label>
+        </div>
+
+        <template x-if="activeBook">
+          <div class="pt-2">
+            <button
+              type="button"
+              @click="settings.resetConfirm = !settings.resetConfirm"
+              class="text-xs underline underline-offset-4 opacity-75 hover:opacity-100"
+              style="color: var(--crimson);"
+            >
+              Zerar sessões deste livro
+            </button>
+            <div x-show="settings.resetConfirm" class="mt-2 p-3 rounded-lg border text-xs space-y-2" style="border-color: var(--crimson); background-color: var(--crimson-soft);">
+              <p>Tem certeza? Todas as sessões registradas para o livro atual serão apagadas (o sumário será mantido).</p>
+              <div class="flex gap-2">
+                <button type="button" @click="confirmResetSessions()" class="btn-crimson px-3 py-1.5 rounded text-xs font-medium">Sim, zerar</button>
+                <button type="button" @click="settings.resetConfirm = false" class="px-3 py-1.5 rounded border text-xs" style="border-color: var(--border-hairline);">Cancelar</button>
+              </div>
+            </div>
+          </div>
+        </template>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  window.__READING_INITIAL_STATE__ = {{ initial_state_json | tojson | safe }};
+</script>
+<script src="/static/js/reading_notebook.js"></script>
+{% endblock %}

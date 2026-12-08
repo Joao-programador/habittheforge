@@ -8,6 +8,7 @@ from fastapi.templating import Jinja2Templates
 from dotenv import load_dotenv
 from supabase import create_client, Client
 from typing import Optional
+from utils.reading_router import create_reading_router
 
 load_dotenv()
 
@@ -258,6 +259,9 @@ async def settings(request: Request, user_id: Optional[str] = Depends(get_user_i
     return templates.TemplateResponse(
         request=request, name="pages/settings.html", context={"title": "Configurações - Habit Forge"}
     )
+
+
+app.include_router(create_reading_router(supabase, templates, get_user_id))
 
 if __name__ == "__main__":
     import uvicorn
