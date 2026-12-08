@@ -6,6 +6,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from supabase import Client
 
+from utils.ascend_service import get_db_client
 from utils.reading_service import (
     ReadingStatePayload,
     TocExtractRequest,
@@ -16,9 +17,9 @@ from utils.reading_service import (
 
 
 def create_reading_router(
-    supabase: Client,
     templates: Jinja2Templates,
     get_user_id: Callable[[Request], Awaitable[Optional[str]]],
+    build_shell_context: Optional[Callable[..., Awaitable[dict]]] = None,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -28,7 +29,8 @@ def create_reading_router(
             return RedirectResponse(url="/auth", status_code=302)
 
         try:
-            initial_state = load_reading_state(supabase, user_id)
+            db = get_db_client(getattr(request.state, "access_token", None))
+            initial_state = load_reading_state(db, user_id)
         except Exception:
             initial_state = {
                 "dbReady": False,
@@ -37,29 +39,37 @@ def create_reading_router(
                 "books": [],
             }
 
+        context = {
+            "title": "Caderno de Leitura - Habit Forge",
+            "initial_state_json": initial_state,
+        }
+        if build_shell_context:
+            shell = await build_shell_context(request, user_id)
+            context.update(shell)
+
         return templates.TemplateResponse(
             request=request,
             name="pages/reading.html",
-            context={
-                "title": "Caderno de Leitura - Habit Forge",
-                "initial_state_json": initial_state,
-            },
+            context=context,
         )
 
     @router.get("/api/reading/state")
-    async def get_reading_state(user_id: Optional[str] = Depends(get_user_id)):
+    async def get_reading_state(request: Request, user_id: Optional[str] = Depends(get_user_id)):
         if not user_id:
             raise HTTPException(status_code=401, detail="Não autenticado.")
-        return load_reading_state(supabase, user_id)
+        db = get_db_client(getattr(request.state, "access_token", None))
+        return load_reading_state(db, user_id)
 
     @router.put("/api/reading/state")
     async def put_reading_state(
+        request: Request,
         payload: ReadingStatePayload,
         user_id: Optional[str] = Depends(get_user_id),
     ):
         if not user_id:
             raise HTTPException(status_code=401, detail="Não autenticado.")
-        return save_reading_state(supabase, user_id, payload)
+        db = get_db_client(getattr(request.state, "access_token", None))
+        return save_reading_state(db, user_id, payload)
 
     @router.post("/api/reading/extract-toc")
     async def extract_toc_endpoint(

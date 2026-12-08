@@ -76,10 +76,7 @@
 
   <!-- Habits management -->
   <div class="surface-card p-6" x-data="{
-    habits: [
-      { id: 1, name: '50 flexões diárias', emoji: '💪', color: '#4f46e5' },
-      { id: 2, name: 'Ler 20 páginas', emoji: '📚', color: '#ec4899' }
-    ],
+    habits: {{ (habits_json | default([])) | tojson | safe }},
     deleteDialog: { open: false, habit: null },
     addDialog: { 
       open: false, 
@@ -90,22 +87,34 @@
       colorOptions: ['#4f46e5', '#8b5cf6', '#ec4899', '#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#facc15', '#ef4444'],
       reset() { this.name = ''; this.emoji = '💪'; this.color = '#4f46e5'; }
     },
-    confirmDelete() {
-      if(this.deleteDialog.habit) {
-        this.habits = this.habits.filter(h => h.id !== this.deleteDialog.habit.id);
+    async confirmDelete() {
+      if (this.deleteDialog.habit) {
+        const id = this.deleteDialog.habit.id;
+        const res = await fetch(`/api/habits/${id}`, { method: 'DELETE' });
+        if (res.ok) {
+          this.habits = this.habits.filter(h => h.id !== id);
+        }
       }
       this.deleteDialog.open = false;
     },
-    addHabit() {
+    async addHabit() {
       if (!this.addDialog.name.trim()) return;
-      this.habits.push({
-        id: Date.now(),
-        name: this.addDialog.name.trim(),
-        emoji: this.addDialog.emoji,
-        color: this.addDialog.color
+      const res = await fetch('/api/habits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: this.addDialog.name.trim(),
+          emoji: this.addDialog.emoji,
+          color: this.addDialog.color
+        })
       });
-      this.addDialog.open = false;
-      this.addDialog.reset();
+      if (res.ok) {
+        const created = await res.json();
+        this.habits.push(created);
+        this.addDialog.open = false;
+        this.addDialog.reset();
+        this.$nextTick(() => { if (window.lucide) window.lucide.createIcons(); });
+      }
     }
   }">
     <div class="flex items-center justify-between mb-4">

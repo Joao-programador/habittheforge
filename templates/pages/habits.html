@@ -354,14 +354,9 @@ document.addEventListener('alpine:init', () => {
     newHabitEmoji: '📚',
     newHabitColor: '#6366f1',
     habits: {{ habits_json | tojson | safe }},
-    completions: {},
-    unlockedBadges: ['first_habit', 'streak_3'],
-    badgeList: [
-      { key: 'first_habit', name: 'O Começo', description: 'Criou seu primeiro hábito', icon: 'zap', color: '#3b82f6' },
-      { key: 'streak_3', name: 'Consistência', description: '3 dias seguidos', icon: 'flame', color: '#f97316' },
-      { key: 'perfect_week', name: 'Semana Perfeita', description: '7 dias perfeitos', icon: 'star', color: '#eab308' },
-      { key: 'streak_30', name: 'Forjado', description: '30 dias seguidos', icon: 'award', color: '#8b5cf6' }
-    ],
+    completions: {{ (completions_json | default([])) | tojson | safe }},
+    unlockedBadges: ({{ (badges_json | default([])) | tojson | safe }}).map(b => b.badge_key),
+    badgeList: {{ (badge_list_json | default([])) | tojson | safe }},
 
     get monthName() {
       return this.currentDate.toLocaleDateString('pt-BR', { month: 'long' });
@@ -439,11 +434,6 @@ document.addEventListener('alpine:init', () => {
     },
 
     init() {
-      const saved = localStorage.getItem('forge_completions');
-      if (saved) {
-        try { this.completions = JSON.parse(saved); } catch(e) {}
-      }
-
       this.$nextTick(() => {
         this.updateChart();
       });
@@ -469,23 +459,53 @@ document.addEventListener('alpine:init', () => {
       this.currentDate = new Date();
     },
 
-    toggleCompletion(habitId, dateStr) {
-      const key = `${habitId}_${dateStr}`;
-      const newCompletions = { ...this.completions };
-      if (newCompletions[key]) {
-        delete newCompletions[key];
+    async toggleCompletion(habitId, dateStr) {
+      const idx = this.completions.findIndex(c => c.habit_id === habitId && c.date === dateStr);
+      if (idx !== -1) {
+        this.completions.splice(idx, 1);
       } else {
-        newCompletions[key] = true;
+        this.completions.push({ id: `tmp_${Date.now()}`, habit_id: habitId, date: dateStr });
       }
-      this.completions = newCompletions;
-      localStorage.setItem('forge_completions', JSON.stringify(this.completions));
       this.$nextTick(() => {
         this.updateChart();
       });
+
+      try {
+        const res = await fetch('/api/completions/toggle', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ habit_id: habitId, date: dateStr }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.completions)) {
+            this.completions = data.completions;
+          }
+          if (data.wojak && window.Alpine && Alpine.store('ascend')) {
+            Alpine.store('ascend').setWojak(data.wojak);
+          }
+          if (Array.isArray(data.unlockedBadges)) {
+            data.unlockedBadges.forEach(b => {
+              if (!this.unlockedBadges.includes(b.key)) {
+                this.unlockedBadges.push(b.key);
+              }
+              if (window.Alpine && Alpine.store('ascend')) {
+                Alpine.store('ascend').toast(`🏆 Ascensão Desbloqueada: ${b.name}!`, b.description || '');
+              }
+            });
+          }
+          this.$nextTick(() => {
+            if (window.lucide) window.lucide.createIcons();
+            this.updateChart();
+          });
+        }
+      } catch (err) {
+        console.error('Erro ao salvar conclusão:', err);
+      }
     },
 
     isCompleted(habitId, dateStr) {
-      return !!this.completions[`${habitId}_${dateStr}`];
+      return this.completions.some(c => c.habit_id === habitId && c.date === dateStr);
     },
 
     getStreak(habitId) {

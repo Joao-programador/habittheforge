@@ -19,27 +19,26 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Hind:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-    
+
     <!-- HTMX -->
     <script src="https://unpkg.com/htmx.org@1.9.10"></script>
-    
+
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
-    
+
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
 
-    <!-- Chart.js (CDN) for Area Charts -->
+    <!-- Chart.js (CDN) -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
-    <!-- Three.js (CDN) for 3D Hydro Reactor & GigaChad Vessel -->
+    <!-- Three.js (CDN) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 
     <!-- Tailwind CSS (CDN) -->
     <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- Tailwind Configuration and Custom CSS -->
+
     <script>
       tailwind.config = {
         darkMode: 'class',
@@ -85,25 +84,11 @@
               md: "calc(var(--radius) - 2px)",
               sm: "calc(var(--radius) - 4px)",
             },
-            keyframes: {
-              "accordion-down": {
-                from: { height: "0" },
-                to: { height: "var(--radix-accordion-content-height)" },
-              },
-              "accordion-up": {
-                from: { height: "var(--radix-accordion-content-height)" },
-                to: { height: "0" },
-              },
-            },
-            animation: {
-              "accordion-down": "accordion-down 0.2s ease-out",
-              "accordion-up": "accordion-up 0.2s ease-out",
-            },
           },
         },
-      }
+      };
     </script>
-    
+
     <style type="text/tailwindcss">
       @layer base {
         :root {
@@ -129,7 +114,7 @@
           --radius: 1rem;
           --gradient-hero: radial-gradient(ellipse at top, hsl(238 84% 30% / 0.4), transparent 70%);
         }
-        
+
         * {
           @apply border-border;
         }
@@ -158,7 +143,7 @@
           font-family: 'JetBrains Mono', monospace;
         }
       }
-      
+
       @layer components {
         .glass {
           @apply bg-card/60 backdrop-blur-xl border border-border/50;
@@ -168,8 +153,13 @@
           box-shadow: 0 4px 24px -8px hsl(240 60% 2% / 0.6);
           @apply border border-border/40 rounded-2xl;
         }
+        .bg-gradient-primary {
+          background: linear-gradient(135deg, hsl(var(--primary)), #818cf8);
+        }
+        .glow-primary {
+          box-shadow: 0 0 24px -6px hsl(var(--primary) / 0.55);
+        }
 
-        /* Modern subtle dark scrollbar */
         ::-webkit-scrollbar {
           width: 5px;
           height: 5px;
@@ -185,7 +175,6 @@
           background: hsl(var(--primary) / 0.8);
         }
 
-        /* Hide scrollbar completely while allowing scrolling */
         .scrollbar-hide::-webkit-scrollbar {
           display: none !important;
           width: 0 !important;
@@ -202,8 +191,8 @@
   <body class="min-h-[100dvh] bg-background text-foreground antialiased" x-data="{ collapsed: false, moreOpen: false, path: window.location.pathname }">
     <div class="min-h-[100dvh] flex w-full overflow-x-hidden">
       <!-- Sidebar (Desktop) -->
-      <aside 
-        :class="collapsed ? 'w-16' : 'w-64'" 
+      <aside
+        :class="collapsed ? 'w-16' : 'w-64'"
         class="hidden md:flex border-r border-border/60 transition-all duration-300 flex-col bg-card/30 sticky top-0 h-screen shrink-0"
       >
         <div class="p-4 flex flex-col items-center text-center shrink-0 border-b border-border/40">
@@ -255,62 +244,82 @@
               <i data-lucide="settings" class="w-4 h-4 shrink-0"></i>
               <span x-show="!collapsed" class="whitespace-nowrap">Configurações</span>
             </a>
+
+            <!-- Anti-hábitos Trigger -->
+            <button
+              type="button"
+              @click="$store.ascend.openAntiModal()"
+              title="Anti-hábitos · Protocolo de Blindagem"
+              class="flex items-center gap-3 px-2 py-2 rounded-md text-sm font-medium transition-colors w-full text-emerald-400 hover:text-emerald-300 hover:bg-emerald-500/10 cursor-pointer"
+            >
+              <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+              <span x-show="!collapsed" class="whitespace-nowrap">Anti-hábitos</span>
+            </button>
           </nav>
         </div>
-        
-        <div class="p-3">
-          <div x-show="!collapsed" class="px-2 py-1 text-[10px] text-muted-foreground italic leading-snug">
-            Dados salvos localmente neste navegador.
+
+        <div class="p-3 border-t border-border/30 space-y-2">
+          <template x-if="!collapsed && $store.ascend.userEmail">
+            <div class="px-2 text-[10px] text-muted-foreground truncate" x-text="$store.ascend.userEmail"></div>
+          </template>
+          <a
+            href="/logout"
+            class="flex items-center gap-3 px-2 py-1.5 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+            title="Sair"
+          >
+            <i data-lucide="log-out" class="w-4 h-4 shrink-0"></i>
+            <span x-show="!collapsed">Sair</span>
+          </a>
+          <div x-show="!collapsed" class="px-2 text-[11px] text-zinc-400 leading-snug flex items-center gap-1.5">
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400/80 shrink-0"></span>
+            <span>Dados sincronizados na nuvem</span>
           </div>
         </div>
       </aside>
 
-      <!-- Mascote Flutuante da Forja (Dock Horizontal no Celular + Tamagotchi Vertical no Desktop) -->
-      <div 
+      <!-- Mascote Flutuante da Forja -->
+      <div
         x-data="{ minimized: window.location.pathname === '/reading' }"
         :class="minimized ? 'bottom-[calc(4.5rem+env(safe-area-inset-bottom))] right-3 md:bottom-5 md:right-5' : 'left-3 right-3 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] md:left-auto md:bottom-5 md:right-5'"
         class="fixed z-30 select-none"
       >
         <!-- Minimizado -->
-        <button 
-          x-show="minimized" 
+        <button
+          x-show="minimized"
           @click="minimized = false"
           class="flex items-center gap-2.5 p-1.5 pr-3.5 min-h-[42px] sm:min-h-[44px] rounded-full glass backdrop-blur-xl bg-card/90 border-2 border-border/70 shadow-2xl hover:scale-105 transition-transform"
           style="display: none;"
           title="Expandir Mascote da Forja"
         >
           <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white overflow-hidden border-2 border-white/60 shadow-sm flex items-center justify-center shrink-0">
-            <img src="/static/assets/wojaks/doomer.png" alt="Wojak" class="w-full h-full object-cover scale-155 object-[center_20%]">
+            <img :src="`/static/assets/wojaks/${$store.ascend.wojak.stageId}.png`" alt="Wojak" class="w-full h-full object-cover scale-155 object-[center_20%]">
           </div>
-          <span class="font-display text-xs font-bold text-foreground">Doomer</span>
-          <span class="font-mono text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-zinc-800 text-zinc-300">9%</span>
+          <span class="font-display text-xs font-bold text-foreground" x-text="$store.ascend.wojak.stageTitle.split(' ').pop()">Doomer</span>
+          <span class="font-mono text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-zinc-800 text-zinc-300" x-text="`${$store.ascend.wojak.percentage}%`">0%</span>
           <i data-lucide="chevron-up" class="w-3.5 h-3.5 text-muted-foreground"></i>
         </button>
 
         <!-- Expandido -->
         <div x-show="!minimized">
-          <!-- Mobile (< md): Dock Horizontal Compacto -->
+          <!-- Mobile -->
           <div class="md:hidden p-2.5 rounded-2xl glass backdrop-blur-2xl bg-card/95 border-2 border-border/70 shadow-2xl flex items-center gap-2.5">
             <div class="w-12 h-12 rounded-xl bg-white overflow-hidden shrink-0 border border-white/60 shadow-sm flex items-center justify-center">
-              <img src="/static/assets/wojaks/doomer.png" alt="Wojak" class="w-full h-full object-cover scale-155 object-[center_20%]">
+              <img :src="`/static/assets/wojaks/${$store.ascend.wojak.stageId}.png`" alt="Wojak" class="w-full h-full object-cover scale-155 object-[center_20%]">
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-center gap-1.5">
-                <span class="font-display text-xs font-bold truncate text-foreground">Withered Doomer</span>
-                <span class="font-mono text-[10px] px-1.5 py-0.2 rounded-full font-bold uppercase bg-zinc-800 text-zinc-300 border border-zinc-700 shrink-0">9%</span>
+                <span class="font-display text-xs font-bold truncate text-foreground" x-text="$store.ascend.wojak.stageTitle">Withered Doomer</span>
+                <span class="font-mono text-[10px] px-1.5 py-0.2 rounded-full font-bold uppercase bg-zinc-800 text-zinc-300 border border-zinc-700 shrink-0" x-text="`${$store.ascend.wojak.percentage}%`">0%</span>
               </div>
-              <p class="text-[11px] text-foreground/90 italic leading-snug line-clamp-2 mt-0.5">
-                "It's over pro beto. Cada hábito concluído é um passo rumo à redenção."
-              </p>
+              <p class="text-[11px] text-foreground/90 italic leading-snug line-clamp-2 mt-0.5" x-text="`&quot;${$store.ascend.floatingQuote}&quot;`"></p>
             </div>
             <button @click="minimized = true" class="w-9 h-9 rounded-lg bg-secondary/60 flex items-center justify-center text-muted-foreground hover:text-foreground shrink-0" title="Minimizar">
               <i data-lucide="minus" class="w-4 h-4"></i>
             </button>
           </div>
 
-          <!-- Desktop (md+): Tamagotchi Vertical Preservado -->
+          <!-- Desktop -->
           <div class="hidden md:flex flex-col items-end gap-2.5 max-w-[320px]">
-            <!-- Balão de Fala HQ -->
             <div class="relative p-3.5 rounded-2xl glass backdrop-blur-2xl bg-card/95 border-2 border-border/70 shadow-2xl text-left">
               <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-border/30">
                 <span class="text-[10px] uppercase font-mono font-bold tracking-wider text-muted-foreground">
@@ -320,24 +329,21 @@
                   <i data-lucide="minus" class="w-3.5 h-3.5"></i>
                 </button>
               </div>
-              <p class="text-xs text-foreground/90 italic leading-relaxed">
-                "It's over pro beto. Cada hábito concluído é um passo rumo à redenção."
-              </p>
+              <p class="text-xs text-foreground/90 italic leading-relaxed" x-text="`&quot;${$store.ascend.floatingQuote}&quot;`"></p>
               <div class="absolute -bottom-2 right-8 w-4 h-4 rotate-45 bg-card/95 border-r-2 border-b-2 border-border/70"></div>
             </div>
 
-            <!-- Base: Avatar -->
             <div class="flex items-center gap-3 pr-2">
               <div class="text-right">
-                <div class="font-display text-sm font-bold tracking-tight text-foreground">
+                <div class="font-display text-sm font-bold tracking-tight text-foreground" x-text="$store.ascend.wojak.stageTitle">
                   Withered Doomer
                 </div>
-                <span class="font-mono text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-zinc-800 text-zinc-300 border border-zinc-700">
-                  9% hoje
+                <span class="font-mono text-[10px] px-2 py-0.5 rounded-full font-bold uppercase bg-zinc-800 text-zinc-300 border border-zinc-700" x-text="`${$store.ascend.wojak.percentage}% hoje`">
+                  0% hoje
                 </span>
               </div>
               <div class="w-[88px] h-[88px] rounded-2xl bg-white overflow-hidden shrink-0 border-2 border-white/50 shadow-2xl flex items-center justify-center hover:scale-105 transition-transform">
-                <img src="/static/assets/wojaks/doomer.png" alt="Wojak" class="w-full h-full object-cover scale-155 object-[center_20%]">
+                <img :src="`/static/assets/wojaks/${$store.ascend.wojak.stageId}.png`" alt="Wojak" class="w-full h-full object-cover scale-155 object-[center_20%]">
               </div>
             </div>
           </div>
@@ -347,20 +353,54 @@
       <!-- Main Content Wrapper -->
       <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden">
         <!-- Desktop Header -->
-        <header class="hidden md:flex h-14 border-b border-border/40 items-center px-3 sticky top-0 z-30 bg-background/70 backdrop-blur-xl">
+        <header class="hidden md:flex h-14 border-b border-border/40 items-center justify-between px-3 sticky top-0 z-30 bg-background/70 backdrop-blur-xl">
           <button @click="collapsed = !collapsed" class="p-2 rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors" title="Toggle Sidebar">
             <i data-lucide="panel-left" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Anti-habits Header Pill (Desktop) -->
+          <button
+            type="button"
+            @click="$store.ascend.openAntiModal()"
+            title="Protocolo de Blindagem (Anti-hábitos)"
+            :class="$store.ascend.getAntiDaySummary().relapseCount > 0
+              ? 'bg-rose-500/15 border-rose-500/40 text-rose-300 hover:bg-rose-500/20'
+              : $store.ascend.getAntiDaySummary().allClean
+                ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/25'
+                : 'bg-card/80 border-border/50 text-muted-foreground hover:text-foreground hover:border-emerald-500/40'"
+            class="h-8 px-3 rounded-lg border inline-flex items-center gap-2 text-xs font-mono transition-colors cursor-pointer"
+          >
+            <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
+            <span class="font-medium text-foreground">Anti-hábitos</span>
+            <span
+              class="px-1.5 py-0.5 rounded bg-background/60 text-[11px] font-semibold"
+              x-text="$store.ascend.getAntiDaySummary().total === 0 ? 'Novo' : `${$store.ascend.getAntiDaySummary().cleanCount}/${$store.ascend.getAntiDaySummary().total} invictos`"
+            ></span>
           </button>
         </header>
 
         <!-- Mobile Context Header -->
-        <header class="md:hidden pt-[env(safe-area-inset-top)] border-b border-border/30 bg-background/80 backdrop-blur-md">
+        <header class="md:hidden pt-[env(safe-area-inset-top)] border-b border-border/30 bg-background/80 backdrop-blur-md sticky top-0 z-30">
           <div class="h-12 px-4 flex items-center justify-between">
             <div class="flex items-center gap-2">
               <img src="/static/assets/logo.png" alt="ASCEND Logo" class="h-6 w-6 object-contain select-none">
               <span class="font-display text-sm tracking-tight text-foreground">ASCEND</span>
             </div>
-            <span class="text-xs font-mono text-muted-foreground">Mobile</span>
+
+            <button
+              type="button"
+              @click="$store.ascend.openAntiModal()"
+              title="Protocolo de Blindagem (Anti-hábitos)"
+              :class="$store.ascend.getAntiDaySummary().relapseCount > 0
+                ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                : $store.ascend.getAntiDaySummary().allClean
+                  ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                  : 'bg-card/80 border-border/50 text-muted-foreground'"
+              class="min-h-[32px] px-2.5 rounded-full border inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold transition-colors"
+            >
+              <i data-lucide="shield-check" class="w-3.5 h-3.5 shrink-0"></i>
+              <span x-text="$store.ascend.getAntiDaySummary().total === 0 ? 'Blindar' : `${$store.ascend.getAntiDaySummary().cleanCount}/${$store.ascend.getAntiDaySummary().total}`"></span>
+            </button>
           </div>
         </header>
 
@@ -417,15 +457,335 @@
             <i data-lucide="settings" class="w-5 h-5 text-primary"></i>
             <span>Configurações</span>
           </a>
+
+          <div class="pt-3 border-t border-border/40 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-xs text-muted-foreground truncate" x-text="$store.ascend.userEmail"></div>
+              <div class="text-[11px] text-zinc-400 flex items-center gap-1.5 mt-0.5">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400/80 shrink-0"></span>
+                <span>Dados sincronizados na nuvem</span>
+              </div>
+            </div>
+            <a href="/logout" class="h-10 px-4 rounded-xl border border-border/50 flex items-center gap-2 text-xs text-muted-foreground hover:text-destructive shrink-0">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+              <span>Sair</span>
+            </a>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Initialize Lucide Icons -->
+    <!-- =========================================================== -->
+    <!-- MODAL GLOBAL: PROTOCOLO DE BLINDAGEM (ANTI-HÁBITOS)         -->
+    <!-- =========================================================== -->
+    <div
+      x-show="$store.ascend.antiModalOpen"
+      @keydown.escape.window="$store.ascend.antiModalOpen && $store.ascend.closeAntiModal()"
+      style="display: none;"
+      class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm"
+    >
+      <div
+        @click.away="$store.ascend.closeAntiModal()"
+        class="w-full max-w-2xl max-h-[90dvh] overflow-y-auto border border-border/60 bg-background/95 backdrop-blur-2xl rounded-2xl shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+      >
+        <!-- Header -->
+        <div
+          class="p-4 sm:p-6 pb-4 border-b border-border/40 space-y-3"
+          :class="$store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).allClean
+            ? 'bg-emerald-500/[0.06]'
+            : $store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).relapseCount > 0
+              ? 'bg-rose-500/[0.05]'
+              : ''"
+        >
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div
+                class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border"
+                :class="$store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).relapseCount > 0
+                  ? 'bg-rose-500/15 border-rose-500/35 text-rose-400'
+                  : 'bg-emerald-500/15 border-emerald-500/35 text-emerald-400'"
+              >
+                <i data-lucide="shield-check" class="w-5 h-5"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="font-display text-base sm:text-lg tracking-tight flex items-center gap-2 flex-wrap">
+                  <span>Protocolo de Blindagem</span>
+                  <template x-if="$store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).total > 0">
+                    <span
+                      class="font-mono text-[11px] px-2 py-0.5 rounded-full border font-semibold"
+                      :class="$store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).allClean
+                        ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
+                        : $store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).relapseCount > 0
+                          ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
+                          : 'bg-secondary border-border/50 text-foreground'"
+                      x-text="$store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).allClean
+                        ? `BLINDADO · ${$store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).cleanCount}/${$store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).total}`
+                        : `${$store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).cleanCount}/${$store.ascend.getAntiDaySummary($store.ascend.antiActiveDate).total} invictos`"
+                    ></span>
+                  </template>
+                </div>
+                <p class="text-xs text-muted-foreground mt-0.5">Anti-hábitos · Marque o que você NÃO fez hoje</p>
+              </div>
+            </div>
+
+            <button type="button" @click="$store.ascend.closeAntiModal()" class="p-1.5 rounded-lg text-muted-foreground hover:text-foreground">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex items-center gap-1.5">
+              <button type="button" @click="$store.ascend.prevAntiDay()" class="h-9 w-9 rounded-lg border border-border/60 bg-background/60 flex items-center justify-center hover:bg-secondary">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <div class="px-2.5 py-1 rounded-lg bg-card/80 border border-border/40 text-center min-w-[138px]">
+                <span class="font-display text-xs tracking-tight capitalize block" x-text="$store.ascend.antiActiveDateLabel"></span>
+                <span class="text-[10px] font-mono text-muted-foreground block" x-text="$store.ascend.antiActiveYearLabel"></span>
+              </div>
+              <button type="button" @click="$store.ascend.nextAntiDay()" :disabled="!$store.ascend.canGoAntiForward" class="h-9 w-9 rounded-lg border border-border/60 bg-background/60 flex items-center justify-center hover:bg-secondary disabled:opacity-40">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+              <button type="button" x-show="!$store.ascend.isAntiToday" @click="$store.ascend.goAntiToday()" class="h-9 px-2.5 text-xs font-mono text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
+                <i data-lucide="calendar-days" class="w-3.5 h-3.5"></i>
+                <span>Hoje</span>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              @click="$store.ascend.formMode === 'closed' ? $store.ascend.openCreateAntiForm() : ($store.ascend.formMode = 'closed')"
+              :class="$store.ascend.formMode === 'closed' ? 'bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-semibold' : 'bg-secondary text-foreground'"
+              class="h-9 px-3 rounded-lg inline-flex items-center gap-1.5 text-xs cursor-pointer"
+            >
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span x-text="$store.ascend.formMode === 'closed' ? 'Nova Blindagem' : 'Fechar'"></span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Body -->
+        <div class="p-4 sm:p-6 space-y-4">
+          <!-- Form -->
+          <form
+            x-show="$store.ascend.formMode !== 'closed'"
+            @submit.prevent="$store.ascend.submitAntiForm()"
+            class="p-4 rounded-xl border border-emerald-500/35 bg-card/80 space-y-3.5"
+          >
+            <span class="text-xs font-mono uppercase tracking-wider text-emerald-400 block" x-text="$store.ascend.formMode === 'edit' ? 'Editar Anti-hábito' : 'Novo Anti-hábito'"></span>
+            <input
+              type="text"
+              x-model="$store.ascend.formName"
+              maxlength="80"
+              placeholder="Ex: Zero açúcar depois das 20h, Sem redes sociais..."
+              class="w-full h-10 rounded-lg border border-border/60 bg-background/70 px-3 text-sm"
+            />
+            <div class="space-y-1.5">
+              <span class="text-[11px] font-mono text-muted-foreground block">Ícone</span>
+              <div class="flex flex-wrap gap-1.5">
+                <template x-for="em in $store.ascend.emojis" :key="em">
+                  <button
+                    type="button"
+                    @click="$store.ascend.formEmoji = em"
+                    :class="$store.ascend.formEmoji === em ? 'bg-emerald-500/20 border-emerald-400 scale-105' : 'bg-background/50 border-border/40'"
+                    class="w-9 h-9 rounded-lg flex items-center justify-center text-base border transition-all cursor-pointer"
+                    x-text="em"
+                  ></button>
+                </template>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-mono text-muted-foreground">Cor</span>
+                <div class="flex items-center gap-1.5">
+                  <template x-for="col in $store.ascend.colors" :key="col">
+                    <button
+                      type="button"
+                      @click="$store.ascend.formColor = col"
+                      :class="$store.ascend.formColor === col ? 'border-white scale-110' : 'border-transparent opacity-70 hover:opacity-100'"
+                      class="w-6 h-6 rounded-full border-2 transition-transform cursor-pointer"
+                      :style="`background-color: ${col}`"
+                    ></button>
+                  </template>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 ml-auto">
+                <button type="button" @click="$store.ascend.formMode = 'closed'" class="h-9 px-3 rounded-lg text-xs text-muted-foreground hover:text-foreground">Cancelar</button>
+                <button type="submit" :disabled="!$store.ascend.formName.trim()" class="h-9 px-3 rounded-lg text-xs bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-semibold disabled:opacity-50" x-text="$store.ascend.formMode === 'edit' ? 'Salvar' : 'Criar Blindagem'"></button>
+              </div>
+            </div>
+          </form>
+
+          <!-- Presets -->
+          <div x-show="$store.ascend.availablePresets.length > 0" class="space-y-2">
+            <div class="flex items-center gap-1.5 text-[11px] font-mono text-muted-foreground">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-400"></i>
+              <span>Atalhos táticos ASCEND (1 toque para adicionar)</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <template x-for="preset in $store.ascend.availablePresets" :key="preset.name">
+                <button
+                  type="button"
+                  @click="$store.ascend.addPresetAnti(preset)"
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border/50 bg-card/60 hover:bg-emerald-500/10 hover:border-emerald-500/40 text-xs text-foreground transition-colors cursor-pointer"
+                >
+                  <span class="text-emerald-400">+</span>
+                  <span x-text="preset.emoji"></span>
+                  <span x-text="preset.name"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Empty State -->
+          <div x-show="$store.ascend.antiHabits.length === 0" class="py-10 px-4 text-center rounded-xl border border-dashed border-border/50 bg-card/40 space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center mx-auto text-emerald-400">
+              <i data-lucide="shield-check" class="w-6 h-6"></i>
+            </div>
+            <div class="space-y-1 max-w-sm mx-auto">
+              <p class="text-sm font-semibold text-foreground">Nenhuma blindagem ativa ainda</p>
+              <p class="text-xs text-muted-foreground">Defina o que você quer eliminar da sua rotina. Use um atalho acima ou crie sua própria regra.</p>
+            </div>
+            <button type="button" x-show="$store.ascend.formMode === 'closed'" @click="$store.ascend.openCreateAntiForm()" class="px-4 h-9 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-emerald-950 font-semibold text-xs inline-flex items-center gap-1.5">
+              <span>+ Criar Primeiro Anti-hábito</span>
+            </button>
+          </div>
+
+          <!-- List -->
+          <div x-show="$store.ascend.antiHabits.length > 0" class="space-y-3">
+            <template x-for="item in $store.ascend.antiHabits" :key="item.id">
+              <div
+                class="rounded-xl border p-3.5 sm:p-4 space-y-3 transition-colors"
+                :class="$store.ascend.getAntiStatus(item.id) === 'clean'
+                  ? 'border-emerald-500/40 bg-emerald-500/[0.06]'
+                  : $store.ascend.getAntiStatus(item.id) === 'relapse'
+                    ? 'border-rose-500/45 bg-rose-500/[0.06]'
+                    : 'border-border/50 bg-card/60'"
+              >
+                <div class="flex items-start justify-between gap-2.5">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <div
+                      class="w-10 h-10 rounded-xl flex items-center justify-center text-lg shrink-0 border"
+                      :style="`background-color: ${item.color}1a; border-color: ${item.color}40;`"
+                      x-text="item.emoji"
+                    ></div>
+                    <div class="min-w-0">
+                      <h4 class="font-semibold text-sm text-foreground truncate" x-text="item.name"></h4>
+                      <div class="flex items-center gap-2.5 text-[11px] font-mono text-muted-foreground mt-0.5 flex-wrap">
+                        <span :class="$store.ascend.getAntiStreak(item.id) > 0 ? 'text-emerald-400' : 'text-muted-foreground'" class="inline-flex items-center gap-1 font-semibold">
+                          🔥 <span x-text="`${$store.ascend.getAntiStreak(item.id)}d invicto`"></span>
+                        </span>
+                        <span class="inline-flex items-center gap-1">
+                          🏆 <span x-text="`Recorde: ${$store.ascend.getAntiBestStreak(item.id)}d`"></span>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" @click="$store.ascend.openEditAntiForm(item)" class="h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-secondary/60" title="Editar regra">
+                      <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <button
+                      type="button"
+                      @click="$store.ascend.deleteAnti(item.id)"
+                      :class="$store.ascend.confirmDeleteId === item.id ? 'h-8 px-2 text-[11px] font-mono bg-destructive text-white rounded-lg' : 'h-8 w-8 rounded-lg flex items-center justify-center text-muted-foreground hover:text-rose-400'"
+                      :title="$store.ascend.confirmDeleteId === item.id ? 'Confirmar exclusão' : 'Excluir regra'"
+                    >
+                      <span x-show="$store.ascend.confirmDeleteId === item.id">Confirmar</span>
+                      <i data-lucide="trash-2" x-show="$store.ascend.confirmDeleteId !== item.id" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- 3-State Controls -->
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    @click="$store.ascend.toggleAntiStatus(item.id, 'clean')"
+                    :class="$store.ascend.getAntiStatus(item.id) === 'clean'
+                      ? 'bg-emerald-500 border-emerald-400 text-emerald-950 font-semibold shadow-sm'
+                      : 'bg-background/60 border-border/60 text-foreground hover:border-emerald-500/50 hover:bg-emerald-500/10'"
+                    class="flex-1 min-h-[44px] px-3.5 rounded-xl border text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+                  >
+                    <span>✓</span>
+                    <span x-text="$store.ascend.getAntiStatus(item.id) === 'clean' ? 'Invicto hoje ✓' : 'Não fiz · Invicto'"></span>
+                  </button>
+
+                  <button
+                    type="button"
+                    @click="$store.ascend.toggleAntiStatus(item.id, 'relapse')"
+                    :class="$store.ascend.getAntiStatus(item.id) === 'relapse'
+                      ? 'bg-rose-500 border-rose-400 text-white font-semibold shadow-sm'
+                      : 'bg-background/50 border-border/50 text-muted-foreground hover:text-rose-400 hover:border-rose-500/40 hover:bg-rose-500/10'"
+                    class="min-h-[44px] px-3.5 rounded-xl border text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <span>✕</span>
+                    <span>Recaí</span>
+                  </button>
+                </div>
+
+                <!-- 7-Day Grid -->
+                <div class="pt-1 space-y-1.5">
+                  <div class="flex items-center justify-between text-[10px] font-mono text-muted-foreground">
+                    <span>Últimos 7 dias</span>
+                    <span x-text="$store.ascend.getAntiStatus(item.id) === 'clean' ? 'Dia blindado' : $store.ascend.getAntiStatus(item.id) === 'relapse' ? 'Recaída registrada' : 'Aguardando fechamento'"></span>
+                  </div>
+                  <div class="grid grid-cols-7 gap-1">
+                    <template x-for="cell in $store.ascend.getLast7Days(item.id)" :key="cell.dateStr">
+                      <button
+                        type="button"
+                        @click="$store.ascend.antiActiveDate = cell.dateStr"
+                        :title="`${cell.shortDate} · ${cell.status === 'clean' ? 'Invicto' : cell.status === 'relapse' ? 'Recaída' : 'Neutro'}`"
+                        :class="[
+                          'h-8 rounded-lg border flex flex-col items-center justify-center text-[10px] font-mono transition-colors cursor-pointer',
+                          cell.status === 'clean'
+                            ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                            : cell.status === 'relapse'
+                              ? 'bg-rose-500/20 border-rose-500/45 text-rose-300'
+                              : 'bg-background/40 border-border/35 text-muted-foreground hover:border-border',
+                          cell.isSelected ? 'ring-1 ring-white/60' : ''
+                        ]"
+                      >
+                        <span class="leading-none" x-text="cell.shortLabel"></span>
+                        <span class="text-[9px] opacity-80 leading-none mt-0.5" x-text="cell.status === 'clean' ? '✓' : cell.status === 'relapse' ? '✕' : cell.dayNum"></span>
+                      </button>
+                    </template>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <div class="pt-2 border-t border-border/30 text-[11px] font-mono text-muted-foreground">
+            Independente do % do Wojak · Sem travar sua Aura Máxima matinal.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Global Toast Stack -->
+    <div class="fixed top-4 right-4 z-[60] space-y-2 pointer-events-none max-w-sm w-full px-4 sm:px-0">
+      <template x-for="t in $store.ascend.toasts" :key="t.id">
+        <div class="pointer-events-auto p-3.5 rounded-xl border border-emerald-500/40 bg-card/95 backdrop-blur-xl shadow-2xl text-xs space-y-0.5">
+          <div class="font-semibold text-foreground" x-text="t.message"></div>
+          <div x-show="t.description" class="text-muted-foreground" x-text="t.description"></div>
+        </div>
+      </template>
+    </div>
+
     <script>
-      lucide.createIcons();
+      window.__ASCEND_SHELL_INIT__ = {
+        userEmail: {{ (user_email | default('')) | tojson | safe }},
+        wojak: {{ (wojak_init_json | default({'completedCount': 0, 'totalHabits': 0, 'percentage': 0, 'isPenaltyActive': false, 'stageId': 'doomer', 'stageTitle': 'Withered Doomer'})) | tojson | safe }},
+        antiHabits: {{ (anti_habits_init_json | default({'antiHabits': [], 'logs': [], 'presets': [], 'emojis': [], 'colors': []})) | tojson | safe }}
+      };
+    </script>
+    <script src="/static/js/ascend_shell.js"></script>
+    <script>
+      if (window.lucide) lucide.createIcons();
       document.body.addEventListener('htmx:afterSwap', function() {
-        lucide.createIcons();
+        if (window.lucide) lucide.createIcons();
       });
     </script>
   </body>

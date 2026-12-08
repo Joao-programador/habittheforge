@@ -1,151 +1,423 @@
-import os
+import asyncio
 import json
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request, Form, Response, HTTPException, Depends
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from dotenv import load_dotenv
-from supabase import create_client, Client
-from typing import Optional
+from pydantic import BaseModel
+
+from utils.anti_habits_router import create_anti_habits_router
+from utils.ascend_service import (
+    BADGE_LIST,
+    compute_wojak_summary,
+    create_auth_client,
+    evaluate_and_unlock_habit_badges,
+    get_anti_habits_snapshot,
+    get_db_client,
+    get_user_badges,
+    get_user_completions,
+    get_user_habits,
+    get_user_planner_events,
+)
 from utils.reading_router import create_reading_router
 
-load_dotenv()
+BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 
-url: str = os.environ.get("SUPABASE_URL")
-key: str = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
-supabase: Client = create_client(url, key)
+try:
+    supabase = create_auth_client()
+except Exception:
+    supabase = None
+
+
+@dataclass
+class AuthContext:
+    user_id: str
+    email: str = ""
+    access_token: Optional[str] = None
+
+
+def _is_https_request(request: Request) -> bool:
+    proto = (request.headers.get("x-forwarded-proto") or "").lower()
+    return request.url.scheme == "https" or proto == "https"
+
+
+def _set_auth_cookies(
+    response: Response,
+    request: Request,
+    access_token: str,
+    refresh_token: Optional[str] = None,
+) -> None:
+    secure_cookie = _is_https_request(request)
+    max_age = 60 * 60 * 24 * 30
+    response.set_cookie(
+        key="sb-access-token",
+        value=access_token,
+        httponly=True,
+        secure=secure_cookie,
+        samesite="lax",
+        max_age=max_age,
+        path="/",
+    )
+    if refresh_token:
+        response.set_cookie(
+            key="sb-refresh-token",
+            value=refresh_token,
+            httponly=True,
+            secure=secure_cookie,
+            samesite="lax",
+            max_age=max_age,
+            path="/",
+        )
+
+
+def _clear_auth_cookies(response: Response) -> None:
+    response.delete_cookie("sb-access-token", path="/")
+    response.delete_cookie("sb-refresh-token", path="/")
+
 
 async def get_user_id(request: Request) -> Optional[str]:
+    cached = getattr(request.state, "user_id", None)
+    if cached:
+        return cached
+
+    if supabase is None:
+        return None
+
     token = request.cookies.get("sb-access-token")
-    if not token:
+    refresh_token = request.cookies.get("sb-refresh-token")
+
+    if token:
+        try:
+            user_res = await asyncio.to_thread(supabase.auth.get_user, token)
+            if user_res and user_res.user:
+                request.state.user_id = user_res.user.id
+                request.state.user_email = user_res.user.email or ""
+                request.state.access_token = token
+                return user_res.user.id
+        except Exception:
+            pass
+
+    if refresh_token:
+        try:
+            auth_client = create_auth_client()
+            refreshed = await asyncio.to_thread(auth_client.auth.refresh_session, refresh_token)
+            if refreshed and refreshed.user and refreshed.session:
+                request.state.user_id = refreshed.user.id
+                request.state.user_email = refreshed.user.email or ""
+                request.state.access_token = refreshed.session.access_token
+                request.state.refreshed_session = refreshed.session
+                return refreshed.user.id
+        except Exception:
+            pass
+
+    return None
+
+
+async def get_auth_context(
+    request: Request,
+    user_id: Optional[str] = Depends(get_user_id),
+) -> Optional[AuthContext]:
+    if not user_id:
         return None
-    try:
-        user_res = supabase.auth.get_user(token)
-        return user_res.user.id
-    except:
-        return None
+    return AuthContext(
+        user_id=user_id,
+        email=getattr(request.state, "user_email", "") or "",
+        access_token=getattr(request.state, "access_token", None),
+    )
+
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     yield
 
-app = FastAPI(lifespan=lifespan)
-app.mount("/static", StaticFiles(directory="static"), name="static")
 
-templates = Jinja2Templates(directory="templates")
+app = FastAPI(lifespan=lifespan)
+
+
+@app.middleware("http")
+async def refresh_cookie_middleware(request: Request, call_next):
+    response = await call_next(request)
+    refreshed = getattr(request.state, "refreshed_session", None)
+    if refreshed and getattr(refreshed, "access_token", None):
+        _set_auth_cookies(
+            response,
+            request,
+            refreshed.access_token,
+            getattr(refreshed, "refresh_token", None),
+        )
+    return response
+
+
+app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
+templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+
+
+async def build_shell_context(
+    request: Request,
+    user_id: str,
+    habits: Optional[List[Dict[str, Any]]] = None,
+    completions: Optional[List[Dict[str, Any]]] = None,
+) -> Dict[str, Any]:
+    db = get_db_client(getattr(request.state, "access_token", None))
+
+    async def load_h():
+        return habits if habits is not None else await asyncio.to_thread(get_user_habits, db, user_id)
+
+    async def load_c():
+        return completions if completions is not None else await asyncio.to_thread(get_user_completions, db, user_id)
+
+    async def load_ah():
+        return await asyncio.to_thread(get_anti_habits_snapshot, db, user_id)
+
+    h_list, c_list, ah_snap = await asyncio.gather(load_h(), load_c(), load_ah())
+    wojak = compute_wojak_summary(h_list, c_list)
+
+    return {
+        "user_email": getattr(request.state, "user_email", "") or "",
+        "wojak_init_json": wojak,
+        "anti_habits_init_json": ah_snap,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Auth Pages & Endpoints
+# ---------------------------------------------------------------------------
+
+@app.get("/auth", response_class=HTMLResponse)
+async def auth(request: Request):
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/auth.html",
+        context={"title": "Login - Habit Forge"},
+    )
+
+
+@app.post("/login", response_class=HTMLResponse)
+async def login(request: Request, email: str = Form(...), password: str = Form(...)):
+    try:
+        auth_client = create_auth_client()
+        auth_response = auth_client.auth.sign_in_with_password({"email": email, "password": password})
+        if auth_response.user and auth_response.session:
+            res = Response(status_code=200)
+            _set_auth_cookies(
+                res,
+                request,
+                auth_response.session.access_token,
+                auth_response.session.refresh_token,
+            )
+            res.headers["HX-Redirect"] = "/"
+            return res
+    except Exception as exc:
+        return f'<div id="auth-error" class="text-destructive text-sm text-center mt-2">Erro: {str(exc)}</div>'
+    return '<div id="auth-error" class="text-destructive text-sm text-center mt-2">Credenciais inválidas.</div>'
+
+
+@app.post("/signup", response_class=HTMLResponse)
+async def signup(request: Request, email: str = Form(...), password: str = Form(...)):
+    try:
+        auth_client = create_auth_client()
+        auth_response = auth_client.auth.sign_up({"email": email, "password": password})
+        if auth_response.user and auth_response.session:
+            res = Response(status_code=200)
+            _set_auth_cookies(
+                res,
+                request,
+                auth_response.session.access_token,
+                auth_response.session.refresh_token,
+            )
+            res.headers["HX-Redirect"] = "/"
+            return res
+        return '<div id="auth-error" class="text-emerald-400 text-sm text-center mt-2">Conta criada! Confirme seu e-mail para entrar.</div>'
+    except Exception as exc:
+        return f'<div id="auth-error" class="text-destructive text-sm text-center mt-2">Erro: {str(exc)}</div>'
+
+
+@app.post("/logout")
+@app.get("/logout")
+async def logout():
+    res = RedirectResponse(url="/auth", status_code=302)
+    _clear_auth_cookies(res)
+    return res
+
+
+# ---------------------------------------------------------------------------
+# Authenticated Pages
+# ---------------------------------------------------------------------------
 
 @app.get("/", response_class=HTMLResponse)
 async def dashboard(request: Request, user_id: Optional[str] = Depends(get_user_id)):
     if not user_id:
         return RedirectResponse(url="/auth", status_code=302)
-        
-    try:
-        response = supabase.table("habits").select("*").eq("user_id", user_id).execute()
-        habits_data = []
-        for h in response.data:
-            meta = {}
-            if h.get("description"):
-                try:
-                    meta = json.loads(h["description"])
-                except:
-                    pass
-            habits_data.append({
-                "id": h["id"],
-                "name": h.get("title", ""),
-                "emoji": meta.get("emoji", "🚀"),
-                "color": meta.get("color", "#4f46e5")
-            })
-    except Exception as e:
-        habits_data = []
-        
-    return templates.TemplateResponse(
-        request=request, name="pages/dashboard.html", context={"title": "Dashboard - Habit Forge", "habits_json": habits_data}
+
+    db = get_db_client(getattr(request.state, "access_token", None))
+    habits, completions, todos_res = await asyncio.gather(
+        asyncio.to_thread(get_user_habits, db, user_id),
+        asyncio.to_thread(get_user_completions, db, user_id),
+        asyncio.to_thread(lambda: db.table("todos").select("*").eq("user_id", user_id).execute()),
     )
+    todos_data = list(todos_res.data or []) if todos_res else []
+    shell = await build_shell_context(request, user_id, habits=habits, completions=completions)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/dashboard.html",
+        context={
+            "title": "Dashboard - Habit Forge",
+            "habits_json": habits,
+            "completions_json": completions,
+            "todos_json": todos_data,
+            **shell,
+        },
+    )
+
 
 @app.get("/habits", response_class=HTMLResponse)
 async def habits_page(request: Request, user_id: Optional[str] = Depends(get_user_id)):
     if not user_id:
         return RedirectResponse(url="/auth", status_code=302)
-        
-    try:
-        response = supabase.table("habits").select("*").eq("user_id", user_id).execute()
-        habits_data = []
-        for h in response.data:
-            meta = {}
-            if h.get("description"):
-                try:
-                    meta = json.loads(h["description"])
-                except:
-                    pass
-            habits_data.append({
-                "id": h["id"],
-                "name": h.get("title", ""),
-                "emoji": meta.get("emoji", "🚀"),
-                "color": meta.get("color", "#4f46e5")
-            })
-    except Exception as e:
-        habits_data = []
-        
-    return templates.TemplateResponse(
-        request=request, name="pages/habits.html", context={"title": "Hábitos - Habit Forge", "habits_json": habits_data}
-    )
 
-@app.get("/auth", response_class=HTMLResponse)
-async def auth(request: Request):
-    return templates.TemplateResponse(
-        request=request, name="pages/auth.html", context={"title": "Login - Habit Forge"}
+    db = get_db_client(getattr(request.state, "access_token", None))
+    habits, completions, badges = await asyncio.gather(
+        asyncio.to_thread(get_user_habits, db, user_id),
+        asyncio.to_thread(get_user_completions, db, user_id),
+        asyncio.to_thread(get_user_badges, db, user_id),
     )
+    shell = await build_shell_context(request, user_id, habits=habits, completions=completions)
 
-@app.post("/login", response_class=HTMLResponse)
-async def login(response: Response, request: Request, email: str = Form(...), password: str = Form(...)):
-    try:
-        auth_response = supabase.auth.sign_in_with_password({"email": email, "password": password})
-        if auth_response.user:
-            # Em aplicações reais, usaríamos JWT cookies. 
-            # Como é ambiente desktop, usaremos um redirecionamento simples via HTMX.
-            res = Response(status_code=200)
-            res.set_cookie(
-                key="sb-access-token", 
-                value=auth_response.session.access_token, 
-                httponly=True,
-                secure=True,
-                samesite="strict"
-            )
-            res.headers['HX-Redirect'] = '/'
-            return res
-    except Exception as e:
-        return f'<div id="auth-error" class="text-destructive text-sm text-center mt-2">Erro: {str(e)}</div>'
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/habits.html",
+        context={
+            "title": "Hábitos - Habit Forge",
+            "habits_json": habits,
+            "completions_json": completions,
+            "badges_json": badges,
+            "badge_list_json": BADGE_LIST,
+            **shell,
+        },
+    )
 
 
 @app.get("/planner", response_class=HTMLResponse)
-async def planner(request: Request):
-    return templates.TemplateResponse(
-        request=request, name="pages/planner.html", context={"title": "Planner - Habit Forge"}
+async def planner(request: Request, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        return RedirectResponse(url="/auth", status_code=302)
+
+    db = get_db_client(getattr(request.state, "access_token", None))
+    habits, completions, events = await asyncio.gather(
+        asyncio.to_thread(get_user_habits, db, user_id),
+        asyncio.to_thread(get_user_completions, db, user_id),
+        asyncio.to_thread(get_user_planner_events, db, user_id),
     )
+    shell = await build_shell_context(request, user_id, habits=habits, completions=completions)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/planner.html",
+        context={
+            "title": "Planner - Habit Forge",
+            "habits_json": habits,
+            "completions_json": completions,
+            "events_json": events,
+            **shell,
+        },
+    )
+
 
 @app.get("/todos", response_class=HTMLResponse)
 async def todos(request: Request, user_id: Optional[str] = Depends(get_user_id)):
     if not user_id:
         return RedirectResponse(url="/auth", status_code=302)
-        
+
+    db = get_db_client(getattr(request.state, "access_token", None))
     try:
-        response = supabase.table("todos").select("*").eq("user_id", user_id).execute()
-        todos_data = response.data
-    except Exception as e:
+        response = await asyncio.to_thread(
+            lambda: db.table("todos").select("*").eq("user_id", user_id).execute()
+        )
+        todos_data = list(response.data or [])
+    except Exception:
         todos_data = []
-        
+
+    shell = await build_shell_context(request, user_id)
     return templates.TemplateResponse(
-        request=request, name="pages/todos.html", context={"title": "Tarefas - Habit Forge", "todos_json": todos_data}
+        request=request,
+        name="pages/todos.html",
+        context={"title": "Tarefas - Habit Forge", "todos_json": todos_data, **shell},
     )
 
-from pydantic import BaseModel
+
+@app.get("/journal", response_class=HTMLResponse)
+async def journal(request: Request, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        return RedirectResponse(url="/auth", status_code=302)
+    shell = await build_shell_context(request, user_id)
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/journal.html",
+        context={"title": "Diário - Habit Forge", **shell},
+    )
+
+
+@app.get("/achievements", response_class=HTMLResponse)
+async def achievements(request: Request, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        return RedirectResponse(url="/auth", status_code=302)
+
+    db = get_db_client(getattr(request.state, "access_token", None))
+    badges, shell = await asyncio.gather(
+        asyncio.to_thread(get_user_badges, db, user_id),
+        build_shell_context(request, user_id),
+    )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/achievements.html",
+        context={
+            "title": "Conquistas - Habit Forge",
+            "badges": badges,
+            "BADGE_LIST": BADGE_LIST,
+            **shell,
+        },
+    )
+
+
+@app.get("/settings", response_class=HTMLResponse)
+async def settings(request: Request, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        return RedirectResponse(url="/auth", status_code=302)
+
+    db = get_db_client(getattr(request.state, "access_token", None))
+    habits = await asyncio.to_thread(get_user_habits, db, user_id)
+    shell = await build_shell_context(request, user_id, habits=habits)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="pages/settings.html",
+        context={
+            "title": "Configurações - Habit Forge",
+            "habits_json": habits,
+            **shell,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
+# APIs: Todos, Habits, Completions & Planner
+# ---------------------------------------------------------------------------
 
 class TodoCreate(BaseModel):
     title: str
     notes: Optional[str] = None
     due_date: Optional[str] = None
     color: Optional[str] = None
+
 
 class TodoUpdate(BaseModel):
     title: Optional[str] = None
@@ -154,115 +426,287 @@ class TodoUpdate(BaseModel):
     color: Optional[str] = None
     completed: Optional[bool] = None
 
+
 @app.post("/api/todos")
-async def create_todo(todo: TodoCreate, user_id: Optional[str] = Depends(get_user_id)):
-    if not user_id: raise HTTPException(status_code=401)
+async def create_todo(request: Request, todo: TodoCreate, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
     data = todo.model_dump()
     data["user_id"] = user_id
-    if not data["due_date"]: del data["due_date"]
-    res = supabase.table("todos").insert(data).execute()
+    if not data["due_date"]:
+        del data["due_date"]
+    res = db.table("todos").insert(data).execute()
     return res.data[0]
 
+
 @app.put("/api/todos/{todo_id}")
-async def update_todo(todo_id: str, todo: TodoUpdate, user_id: Optional[str] = Depends(get_user_id)):
-    if not user_id: raise HTTPException(status_code=401)
+async def update_todo(request: Request, todo_id: str, todo: TodoUpdate, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
     data = todo.model_dump(exclude_unset=True)
-    if "due_date" in data and not data["due_date"]: data["due_date"] = None
-    res = supabase.table("todos").update(data).eq("id", todo_id).eq("user_id", user_id).execute()
+    if "due_date" in data and not data["due_date"]:
+        data["due_date"] = None
+    res = db.table("todos").update(data).eq("id", todo_id).eq("user_id", user_id).execute()
     return res.data[0] if res.data else {}
 
+
 @app.delete("/api/todos/{todo_id}")
-async def delete_todo(todo_id: str, user_id: Optional[str] = Depends(get_user_id)):
-    if not user_id: raise HTTPException(status_code=401)
-    supabase.table("todos").delete().eq("id", todo_id).eq("user_id", user_id).execute()
+async def delete_todo(request: Request, todo_id: str, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
+    db.table("todos").delete().eq("id", todo_id).eq("user_id", user_id).execute()
     return {"success": True}
+
 
 class HabitCreate(BaseModel):
     name: str
-    emoji: Optional[str] = '🚀'
-    color: Optional[str] = '#4f46e5'
+    emoji: Optional[str] = "🚀"
+    color: Optional[str] = "#4f46e5"
+
 
 class HabitUpdate(BaseModel):
     name: Optional[str] = None
     emoji: Optional[str] = None
     color: Optional[str] = None
 
+
 @app.post("/api/habits")
-async def create_habit(habit: HabitCreate, user_id: Optional[str] = Depends(get_user_id)):
-    if not user_id: raise HTTPException(status_code=401)
-    
+async def create_habit(request: Request, habit: HabitCreate, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
+
     description_json = json.dumps({"emoji": habit.emoji, "color": habit.color})
     data = {
         "title": habit.name,
         "description": description_json,
-        "user_id": user_id
+        "user_id": user_id,
     }
-    res = supabase.table("habits").insert(data).execute()
+    res = db.table("habits").insert(data).execute()
     row = res.data[0]
-    
-    # Return formatted for frontend
+
     return {
         "id": row["id"],
-        "name": row["title"],
+        "name": row.get("title") or row.get("name") or habit.name,
         "emoji": habit.emoji,
-        "color": habit.color
+        "color": habit.color,
+        "created_at": str(row.get("created_at") or ""),
     }
 
+
 @app.put("/api/habits/{habit_id}")
-async def update_habit(habit_id: str, habit: HabitUpdate, user_id: Optional[str] = Depends(get_user_id)):
-    if not user_id: raise HTTPException(status_code=401)
-    
-    # Fetch existing to merge description
-    existing = supabase.table("habits").select("*").eq("id", habit_id).eq("user_id", user_id).execute()
-    if not existing.data: raise HTTPException(status_code=404)
-    
+async def update_habit(request: Request, habit_id: str, habit: HabitUpdate, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
+
+    existing = db.table("habits").select("*").eq("id", habit_id).eq("user_id", user_id).execute()
+    if not existing.data:
+        raise HTTPException(status_code=404)
+
     try:
         meta = json.loads(existing.data[0].get("description") or "{}")
-    except:
+    except Exception:
         meta = {}
-        
-    if habit.emoji: meta["emoji"] = habit.emoji
-    if habit.color: meta["color"] = habit.color
-    
-    data = {"description": json.dumps(meta)}
-    if habit.name: data["title"] = habit.name
-        
-    res = supabase.table("habits").update(data).eq("id", habit_id).eq("user_id", user_id).execute()
+
+    if habit.emoji:
+        meta["emoji"] = habit.emoji
+    if habit.color:
+        meta["color"] = habit.color
+
+    data: Dict[str, Any] = {"description": json.dumps(meta)}
+    if habit.name:
+        data["title"] = habit.name
+
+    db.table("habits").update(data).eq("id", habit_id).eq("user_id", user_id).execute()
     return {"success": True}
+
 
 @app.delete("/api/habits/{habit_id}")
-async def delete_habit(habit_id: str, user_id: Optional[str] = Depends(get_user_id)):
-    if not user_id: raise HTTPException(status_code=401)
-    supabase.table("habits").delete().eq("id", habit_id).eq("user_id", user_id).execute()
+async def delete_habit(request: Request, habit_id: str, user_id: Optional[str] = Depends(get_user_id)):
+    if not user_id:
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
+    db.table("habits").delete().eq("id", habit_id).eq("user_id", user_id).execute()
     return {"success": True}
 
-@app.get("/journal", response_class=HTMLResponse)
-async def journal(request: Request, user_id: Optional[str] = Depends(get_user_id)):
+
+class CompletionToggle(BaseModel):
+    habit_id: str
+    date: str
+
+
+@app.post("/api/completions/toggle")
+async def toggle_completion(request: Request, payload: CompletionToggle, user_id: Optional[str] = Depends(get_user_id)):
     if not user_id:
-        return RedirectResponse(url="/auth", status_code=302)
-    return templates.TemplateResponse(
-        request=request, name="pages/journal.html", context={"title": "Diário - Habit Forge"}
-    )
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
+    date_str = payload.date[:10]
 
-@app.get("/achievements", response_class=HTMLResponse)
-async def achievements(request: Request, user_id: Optional[str] = Depends(get_user_id)):
+    existing = (
+        db.table("completions")
+        .select("id")
+        .eq("user_id", user_id)
+        .eq("habit_id", payload.habit_id)
+        .eq("date", date_str)
+        .execute()
+    )
+    if existing.data:
+        for row in existing.data:
+            db.table("completions").delete().eq("id", row["id"]).eq("user_id", user_id).execute()
+        completed_now = False
+    else:
+        db.table("completions").insert({
+            "user_id": user_id,
+            "habit_id": payload.habit_id,
+            "date": date_str,
+        }).execute()
+        completed_now = True
+
+    habits, completions = await asyncio.gather(
+        asyncio.to_thread(get_user_habits, db, user_id),
+        asyncio.to_thread(get_user_completions, db, user_id),
+    )
+    unlocked_badges: List[Dict[str, Any]] = []
+    if completed_now:
+        unlocked_badges = await asyncio.to_thread(
+            evaluate_and_unlock_habit_badges, db, user_id, habits, completions
+        )
+    wojak = compute_wojak_summary(habits, completions)
+
+    return {
+        "completed": completed_now,
+        "completions": completions,
+        "wojak": wojak,
+        "unlockedBadges": unlocked_badges,
+    }
+
+
+class PlannerEventCreate(BaseModel):
+    title: str
+    emoji: Optional[str] = "🗓️"
+    color: Optional[str] = "#818cf8"
+    date: str
+    startMinutes: int = 480
+    durationMinutes: int = 60
+    habit_id: Optional[str] = None
+    notes: Optional[str] = ""
+
+
+class PlannerEventUpdate(BaseModel):
+    title: Optional[str] = None
+    emoji: Optional[str] = None
+    color: Optional[str] = None
+    date: Optional[str] = None
+    startMinutes: Optional[int] = None
+    durationMinutes: Optional[int] = None
+    habit_id: Optional[str] = None
+    notes: Optional[str] = None
+
+
+@app.post("/api/planner/events")
+async def create_planner_event(
+    request: Request,
+    payload: PlannerEventCreate,
+    user_id: Optional[str] = Depends(get_user_id),
+):
     if not user_id:
-        return RedirectResponse(url="/auth", status_code=302)
-    return templates.TemplateResponse(
-        request=request, name="pages/achievements.html", context={"title": "Conquistas - Habit Forge"}
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
+    res = (
+        db.table("planner_events")
+        .insert({
+            "user_id": user_id,
+            "title": payload.title.strip() or "Bloco",
+            "emoji": payload.emoji or "🗓️",
+            "color": payload.color or "#818cf8",
+            "date": payload.date[:10],
+            "start_minutes": payload.startMinutes,
+            "duration_minutes": payload.durationMinutes,
+            "habit_id": payload.habit_id or None,
+            "notes": payload.notes or "",
+        })
+        .execute()
     )
+    r = res.data[0]
+    return {
+        "id": r["id"],
+        "title": r["title"],
+        "emoji": r.get("emoji") or "🗓️",
+        "color": r.get("color") or "#818cf8",
+        "date": str(r["date"])[:10],
+        "startMinutes": int(r.get("start_minutes") or 0),
+        "durationMinutes": int(r.get("duration_minutes") or 60),
+        "habit_id": r.get("habit_id"),
+        "notes": r.get("notes") or "",
+    }
 
-@app.get("/settings", response_class=HTMLResponse)
-async def settings(request: Request, user_id: Optional[str] = Depends(get_user_id)):
+
+@app.put("/api/planner/events/{event_id}")
+async def update_planner_event(
+    request: Request,
+    event_id: str,
+    payload: PlannerEventUpdate,
+    user_id: Optional[str] = Depends(get_user_id),
+):
     if not user_id:
-        return RedirectResponse(url="/auth", status_code=302)
-    return templates.TemplateResponse(
-        request=request, name="pages/settings.html", context={"title": "Configurações - Habit Forge"}
-    )
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
+    patch: Dict[str, Any] = {}
+    if payload.title is not None:
+        patch["title"] = payload.title.strip() or "Bloco"
+    if payload.emoji is not None:
+        patch["emoji"] = payload.emoji
+    if payload.color is not None:
+        patch["color"] = payload.color
+    if payload.date is not None:
+        patch["date"] = payload.date[:10]
+    if payload.startMinutes is not None:
+        patch["start_minutes"] = payload.startMinutes
+    if payload.durationMinutes is not None:
+        patch["duration_minutes"] = payload.durationMinutes
+    if payload.habit_id is not None:
+        patch["habit_id"] = payload.habit_id or None
+    if payload.notes is not None:
+        patch["notes"] = payload.notes
+
+    res = db.table("planner_events").update(patch).eq("id", event_id).eq("user_id", user_id).execute()
+    if not res.data:
+        return {}
+    r = res.data[0]
+    return {
+        "id": r["id"],
+        "title": r["title"],
+        "emoji": r.get("emoji") or "🗓️",
+        "color": r.get("color") or "#818cf8",
+        "date": str(r["date"])[:10],
+        "startMinutes": int(r.get("start_minutes") or 0),
+        "durationMinutes": int(r.get("duration_minutes") or 60),
+        "habit_id": r.get("habit_id"),
+        "notes": r.get("notes") or "",
+    }
 
 
-app.include_router(create_reading_router(supabase, templates, get_user_id))
+@app.delete("/api/planner/events/{event_id}")
+async def delete_planner_event(
+    request: Request,
+    event_id: str,
+    user_id: Optional[str] = Depends(get_user_id),
+):
+    if not user_id:
+        raise HTTPException(status_code=401)
+    db = get_db_client(getattr(request.state, "access_token", None))
+    db.table("planner_events").delete().eq("id", event_id).eq("user_id", user_id).execute()
+    return {"success": True}
+
+
+app.include_router(create_anti_habits_router(get_auth_context))
+app.include_router(create_reading_router(templates, get_user_id, build_shell_context))
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run("main:app", host="127.0.0.1", port=8000, reload=True)

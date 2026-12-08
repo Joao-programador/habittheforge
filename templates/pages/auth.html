@@ -1,15 +1,24 @@
 {% extends "base_auth.html" %}
 
 {% block content %}
-<div class="min-h-screen flex items-center justify-center p-4">
+<div class="min-h-screen flex items-center justify-center p-4" x-data="{ mode: 'login' }">
   <div class="w-full max-w-md surface-card p-8">
-    <div class="text-center mb-8 flex flex-col items-center">
+    <div class="text-center mb-6 flex flex-col items-center">
       <img src="/static/assets/logo.png" alt="ASCEND Logo" class="h-20 w-auto object-contain select-none mb-3">
       <h1 class="text-3xl font-display text-gradient mb-2">ASCEND</h1>
       <p class="text-muted-foreground text-sm">Sua disciplina sincronizada. Entre, dê lock-in e sepulte o beto.</p>
     </div>
-    
-    <form class="space-y-4" hx-post="/login" hx-swap="outerHTML">
+
+    <div class="grid grid-cols-2 gap-1 p-1 rounded-lg bg-secondary/40 border border-border/40 mb-5 text-xs font-medium">
+      <button type="button" @click="mode = 'login'" :class="mode === 'login' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'" class="py-1.5 rounded-md transition-colors">
+        Entrar
+      </button>
+      <button type="button" @click="mode = 'signup'" :class="mode === 'signup' ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:text-foreground'" class="py-1.5 rounded-md transition-colors">
+        Criar conta
+      </button>
+    </div>
+
+    <form x-show="mode === 'login'" class="space-y-4" hx-post="/login" hx-target="#auth-error" hx-swap="outerHTML">
       <div>
         <label class="block text-sm font-medium mb-1">E-mail</label>
         <input name="email" type="email" required class="w-full bg-input border border-border rounded-md px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary" placeholder="seu@email.com">
@@ -18,12 +27,28 @@
         <label class="block text-sm font-medium mb-1">Senha</label>
         <input name="password" type="password" required class="w-full bg-input border border-border rounded-md px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary" placeholder="••••••••">
       </div>
-      
+
       <button type="submit" class="w-full bg-primary text-primary-foreground py-2 rounded-md font-medium hover:opacity-90 transition-opacity">
         Entrar
       </button>
-      <div id="auth-error" class="text-destructive text-sm text-center mt-2"></div>
     </form>
+
+    <form x-show="mode === 'signup'" style="display: none;" class="space-y-4" hx-post="/signup" hx-target="#auth-error" hx-swap="outerHTML">
+      <div>
+        <label class="block text-sm font-medium mb-1">E-mail</label>
+        <input name="email" type="email" required class="w-full bg-input border border-border rounded-md px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary" placeholder="seu@email.com">
+      </div>
+      <div>
+        <label class="block text-sm font-medium mb-1">Senha (mínimo 6 caracteres)</label>
+        <input name="password" type="password" minlength="6" required class="w-full bg-input border border-border rounded-md px-3 py-2 text-foreground focus:outline-none focus:ring-2 focus:ring-primary" placeholder="••••••••">
+      </div>
+
+      <button type="submit" class="w-full bg-primary text-primary-foreground py-2 rounded-md font-medium hover:opacity-90 transition-opacity">
+        Criar conta
+      </button>
+    </form>
+
+    <div id="auth-error" class="text-destructive text-sm text-center mt-2"></div>
   </div>
 </div>
 {% endblock %}
