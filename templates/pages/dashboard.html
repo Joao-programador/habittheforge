@@ -4,67 +4,26 @@
 <div x-data="dailyCockpitData()" x-init="init()">
     <div class="space-y-5">
         
-        <!-- Wojak / Beto Motivational Banner -->
-        <div
-          class="relative overflow-hidden surface-card p-3.5 sm:p-5 md:p-6 shadow-sm transition-all duration-700"
-          :class="habits.length === 0 ? 'border-primary/30' : stageId === 'gigachad' ? 'border-amber-400/60 shadow-[0_0_35px_rgba(251,191,36,0.25)]' : 'border-primary/20'"
-        >
+        <!-- Wojak / Motivational Banner -->
+        <div class="relative overflow-hidden surface-card p-5 md:p-6 shadow-sm border border-primary/20">
           <div class="absolute inset-0 opacity-20 bg-gradient-to-r from-primary/30 to-purple-500/10 pointer-events-none"></div>
-          <div class="relative flex flex-col sm:flex-row sm:items-start gap-3 sm:gap-6 md:gap-7">
-            <div class="flex items-center sm:items-start gap-3.5 sm:gap-0 w-full sm:w-auto">
-              <div class="relative shrink-0">
-                <div class="w-16 h-16 sm:w-32 sm:h-32 md:w-36 md:h-36 rounded-2xl overflow-hidden bg-white border-2 border-white/60 flex items-center justify-center shadow-2xl">
-                  <img :src="`/static/assets/wojaks/${stageId}.png`" :alt="stageTitle" width="144" height="144" decoding="async" fetchpriority="high" class="w-full h-full object-cover scale-110 object-[center_20%]">
-                </div>
-                <span class="absolute -bottom-1.5 left-1/2 -translate-x-1/2 font-mono text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-900 border border-zinc-700 text-zinc-200 shadow" x-text="`${dailyCompletionPct}%`">0%</span>
+          <div class="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-gradient-primary flex items-center justify-center glow-primary shrink-0 text-2xl shadow-lg">
+                <span x-text="stageEmoji"></span>
               </div>
-
-              <div class="sm:hidden flex-1 min-w-0">
-                <h2 class="font-display text-lg tracking-tight truncate" x-text="stageTitle"></h2>
-                <p class="text-[11px] font-mono text-muted-foreground" x-text="stageSubtitle"></p>
-              </div>
-            </div>
-
-            <div class="flex-1 min-w-0 space-y-3">
-              <div class="flex items-start justify-between gap-3">
-                <div class="hidden sm:block">
-                  <h2 class="font-display text-2xl tracking-tight" x-text="stageTitle"></h2>
-                  <p class="text-xs font-mono text-muted-foreground" x-text="stageSubtitle"></p>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h2 class="font-display text-lg md:text-xl tracking-tight" x-text="stageTitle"></h2>
+                  <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-primary/20 text-primary border border-primary/30 uppercase tracking-widest font-semibold" x-text="`${dailyCompletionPct}% HOJE`"></span>
                 </div>
-
-                <button type="button" @click="shufflePhrase()" class="ml-auto text-xs font-mono px-3 py-1.5 rounded-lg border border-border/50 bg-secondary/50 hover:bg-secondary text-muted-foreground hover:text-foreground transition-all shrink-0 cursor-pointer">
-                  🎲 Trocar frase
-                </button>
-              </div>
-
-              <!-- Penalidade do Beto -->
-              <template x-if="isPenaltyActive">
-                <div class="p-3 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-200 text-xs flex items-start gap-2.5">
-                  <i data-lucide="alert-triangle" class="w-4 h-4 text-rose-400 shrink-0 mt-0.5"></i>
-                  <div>
-                    <span class="font-mono font-bold uppercase tracking-wider text-rose-300">PENALIDADE DO BETO:</span>
-                    2 dias em queda livre. Conclua mais
-                    <span class="underline font-semibold text-white" x-text="`${habitsNeededFor50} hábito${habitsNeededFor50 > 1 ? 's' : ''}`"></span>
-                    hoje para quebrar o cativeiro Doomer e voltar a ascender!
-                  </div>
-                </div>
-              </template>
-
-              <p class="text-xs sm:text-sm text-muted-foreground italic" x-text="`&quot;${currentPhrase}&quot;`"></p>
-
-              <div class="space-y-1.5 pt-1">
-                <div class="flex items-center justify-between text-xs font-mono">
-                  <span class="text-muted-foreground flex items-center gap-1.5">
-                    <i data-lucide="flame" class="w-3.5 h-3.5 text-orange-400"></i>
-                    Progresso de hoje
-                  </span>
-                  <span class="text-foreground font-semibold" x-text="`${completedTodayCount} / ${habits.length} (${dailyCompletionPct}%)`"></span>
-                </div>
-                <div class="w-full bg-secondary/60 rounded-full h-2 overflow-hidden border border-border/30">
-                  <div class="bg-gradient-primary h-full transition-all duration-500 rounded-full" :style="`width: ${dailyCompletionPct}%`"></div>
-                </div>
+                <p class="text-xs text-muted-foreground mt-0.5 italic max-w-xl" x-text="`&quot;${currentPhrase}&quot;`"></p>
               </div>
             </div>
+
+            <button type="button" @click="shufflePhrase()" class="text-xs font-mono px-3 py-1.5 rounded-lg border border-border/50 bg-secondary/50 hover:bg-secondary text-muted-foreground hover:text-foreground transition-all shrink-0">
+              🎲 Trocar frase
+            </button>
           </div>
         </div>
 
@@ -87,31 +46,15 @@
           </div>
 
           <div class="text-xs text-muted-foreground font-mono px-2 hidden sm:block">
-            Cockpit Diário · Execução no Presente
+            Cockpit Diário · Foco no Presente
           </div>
-        </div>
-
-        <!-- Seletor Segmentado Mobile (< lg) -->
-        <div role="tablist" aria-label="Seções do Cockpit Diário" class="lg:hidden grid grid-cols-3 gap-1 p-1 rounded-2xl bg-card/60 border border-border/50">
-          <button type="button" @click="mobileSection = 'protocol'" :class="mobileSection === 'protocol' ? 'bg-primary text-primary-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'" class="min-h-[40px] rounded-xl flex items-center justify-center gap-1.5 text-xs font-medium transition-all">
-            <i data-lucide="flame" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>Protocolo</span>
-          </button>
-          <button type="button" @click="mobileSection = 'todos'" :class="mobileSection === 'todos' ? 'bg-primary text-primary-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'" class="min-h-[40px] rounded-xl flex items-center justify-center gap-1.5 text-xs font-medium transition-all">
-            <i data-lucide="list-checks" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>Missões</span>
-          </button>
-          <button type="button" @click="mobileSection = 'journal'" :class="mobileSection === 'journal' ? 'bg-primary text-primary-foreground shadow-sm font-semibold' : 'text-muted-foreground hover:text-foreground'" class="min-h-[40px] rounded-xl flex items-center justify-center gap-1.5 text-xs font-medium transition-all">
-            <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>Diário</span>
-          </button>
         </div>
 
         <!-- Bento Grid Diário -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           
-          <!-- Coluna Esquerda: Hábitos de Hoje + Anti-hábitos (7 colunas) -->
-          <div class="lg:col-span-7 space-y-5" :class="mobileSection !== 'protocol' ? 'hidden lg:block' : ''">
+          <!-- Coluna Esquerda: Hábitos de Hoje + Reator de Hidratação 3D (7 colunas) -->
+          <div class="lg:col-span-7 space-y-5">
 
             <!-- Card de Hábitos de Hoje -->
             <div class="surface-card p-5 sm:p-6 flex flex-col justify-between space-y-4">
@@ -186,85 +129,13 @@
               </div>
             </div>
 
-            <!-- DailyAntiHabitsBanner -->
-            <button
-              type="button"
-              @click="$store.ascend.openAntiModal(selectedDateStr)"
-              :class="$store.ascend.getAntiDaySummary(selectedDateStr).allClean
-                ? 'border-emerald-500/40 bg-emerald-500/[0.05]'
-                : $store.ascend.getAntiDaySummary(selectedDateStr).relapseCount > 0
-                  ? 'border-rose-500/40 bg-rose-500/[0.04]'
-                  : ''"
-              class="w-full surface-card p-3.5 sm:p-4 flex items-center justify-between gap-3 text-left transition-all cursor-pointer group hover:border-emerald-500/45 active:scale-[0.99]"
-            >
-              <span class="flex items-center gap-3 min-w-0">
-                <span
-                  :class="$store.ascend.getAntiDaySummary(selectedDateStr).relapseCount > 0
-                    ? 'bg-rose-500/15 border-rose-500/35 text-rose-400'
-                    : $store.ascend.getAntiDaySummary(selectedDateStr).allClean
-                      ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400'
-                      : 'bg-emerald-500/10 border-emerald-500/25 text-emerald-400'"
-                  class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-colors"
-                >
-                  <i data-lucide="shield-check" class="w-5 h-5"></i>
-                </span>
-
-                <span class="block min-w-0">
-                  <span class="flex items-center gap-2 flex-wrap">
-                    <span class="font-display text-sm tracking-tight text-foreground">Anti-hábitos</span>
-                    <span
-                      :class="$store.ascend.getAntiDaySummary(selectedDateStr).total === 0
-                        ? 'bg-secondary/70 border-border/40 text-muted-foreground'
-                        : $store.ascend.getAntiDaySummary(selectedDateStr).allClean
-                          ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300'
-                          : $store.ascend.getAntiDaySummary(selectedDateStr).relapseCount > 0
-                            ? 'bg-rose-500/15 border-rose-500/40 text-rose-300'
-                            : 'bg-secondary border-border/50 text-foreground'"
-                      class="font-mono text-[11px] px-2 py-0.5 rounded-md border font-semibold"
-                      x-text="$store.ascend.getAntiDaySummary(selectedDateStr).total === 0
-                        ? 'Sem regras'
-                        : `${$store.ascend.getAntiDaySummary(selectedDateStr).cleanCount}/${$store.ascend.getAntiDaySummary(selectedDateStr).total} invictos`"
-                    ></span>
-                  </span>
-
-                  <span class="block text-xs text-muted-foreground mt-0.5 truncate">
-                    <template x-if="$store.ascend.getAntiDaySummary(selectedDateStr).total === 0">
-                      <span>Toque para blindar seus impulsos com 1 clique</span>
-                    </template>
-                    <template x-if="$store.ascend.getAntiDaySummary(selectedDateStr).total > 0">
-                      <span class="inline-flex items-center gap-1.5 flex-wrap">
-                        <template x-for="ah in $store.ascend.antiHabits.slice(0, 4)" :key="ah.id">
-                          <span
-                            :class="$store.ascend.getAntiStatus(ah.id, selectedDateStr) === 'clean'
-                              ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
-                              : $store.ascend.getAntiStatus(ah.id, selectedDateStr) === 'relapse'
-                                ? 'bg-rose-500/15 border-rose-500/35 text-rose-300'
-                                : 'bg-background/50 border-border/40 text-muted-foreground'"
-                            class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] border"
-                          >
-                            <span x-text="ah.emoji"></span>
-                            <span class="max-w-[95px] truncate hidden sm:inline" x-text="ah.name"></span>
-                          </span>
-                        </template>
-                      </span>
-                    </template>
-                  </span>
-                </span>
-              </span>
-
-              <span class="flex items-center gap-1 text-xs font-mono text-emerald-400 shrink-0 group-hover:translate-x-0.5 transition-transform">
-                <span class="hidden sm:inline" x-text="$store.ascend.getAntiDaySummary(selectedDateStr).total === 0 ? 'Configurar' : 'Abrir'"></span>
-                <i data-lucide="chevron-right" class="w-4 h-4"></i>
-              </span>
-            </button>
-
           </div>
 
           <!-- Coluna Direita: Hidratação 3D, To-Dos e Diário (5 colunas) -->
           <div class="lg:col-span-5 space-y-5">
             
             <!-- Reator de Hidratação 3D (DailyWaterCard) -->
-            <div class="surface-card p-5 sm:p-6 flex flex-col justify-between space-y-5 relative overflow-hidden" :class="mobileSection !== 'protocol' ? 'hidden lg:flex' : ''">
+            <div class="surface-card p-5 sm:p-6 flex flex-col justify-between space-y-5 relative overflow-hidden">
               <!-- Header do Card -->
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5">
@@ -459,7 +330,7 @@
             </div>
 
             <!-- To-Do do Dia -->
-            <div class="surface-card p-5 sm:p-6 flex flex-col justify-between space-y-4" :class="mobileSection !== 'todos' ? 'hidden lg:flex' : ''">
+            <div class="surface-card p-5 sm:p-6 flex flex-col justify-between space-y-4">
               <div>
                 <div class="flex items-center justify-between gap-3 mb-2">
                   <div class="flex items-center gap-2">
@@ -512,7 +383,7 @@
             </div>
 
             <!-- Diário de Bordo Rápido -->
-            <div class="surface-card p-5 sm:p-6 flex flex-col justify-between space-y-4" :class="mobileSection !== 'journal' ? 'hidden lg:flex' : ''">
+            <div class="surface-card p-5 sm:p-6 flex flex-col justify-between space-y-4">
               <div>
                 <div class="flex items-center justify-between gap-3 mb-2">
                   <div class="flex items-center gap-2">
@@ -683,12 +554,12 @@ function createStudioEnvMap(THREE, renderer) {
   return envMap;
 }
 
-(window.__ascendRegisterData || function (n, f) { document.addEventListener('alpine:init', function () { Alpine.data(n, f); }); })('dailyCockpitData', () => ({
+document.addEventListener('alpine:init', () => {
+  Alpine.data('dailyCockpitData', () => ({
     currentDate: new Date(),
-    mobileSection: 'protocol',
     habits: {{ habits_json | tojson | safe }},
-    completions: {{ (completions_json | default([])) | tojson | safe }},
-    todos: {{ (todos_json | default([])) | tojson | safe }},
+    completions: {},
+    todos: [],
     quickTodoTitle: '',
     journalWin: '',
     journalExcuse: '',
@@ -706,9 +577,7 @@ function createStudioEnvMap(THREE, renderer) {
       "O ferro não se importa com seus sentimentos. Erga o peso da disciplina.",
       "Hoje é o dia de moggar a procrastinação e deixar o beto no passado.",
       "Cada repetição sem reclamar é um prego no caixão da mediocridade.",
-      "Consistência silenciosa gera resultados ensurdecedores.",
-      "Why are we still here? Just to suffer?",
-      "We're all gonna make it, brahs. Lock in."
+      "Consistência silenciosa gera resultados ensurdecedores."
     ],
 
     get currentPhrase() {
@@ -743,57 +612,13 @@ function createStudioEnvMap(THREE, renderer) {
       if (!this.habits.length) return 0;
       return Math.round((this.completedTodayCount / this.habits.length) * 100);
     },
-    get isPenaltyActive() {
-      if (!this.habits.length) return false;
-      const fmt = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-      const today = new Date();
-      const d1 = new Date(today); d1.setDate(today.getDate() - 1);
-      const d2 = new Date(today); d2.setDate(today.getDate() - 2);
-      const d1Str = fmt(d1);
-      const d2Str = fmt(d2);
-      const hasOlder = this.habits.some(h => h.created_at && new Date(h.created_at) <= d2);
-      if (!hasOlder && this.completions.length === 0) return false;
-      const habitIds = new Set(this.habits.map(h => h.id));
-      const d1Done = this.completions.filter(c => c.date === d1Str && habitIds.has(c.habit_id)).length;
-      const d2Done = this.completions.filter(c => c.date === d2Str && habitIds.has(c.habit_id)).length;
-      const todayStr = fmt(today);
-      const todayDone = this.completions.filter(c => c.date === todayStr && habitIds.has(c.habit_id)).length;
-      const todayPct = Math.round((todayDone / this.habits.length) * 100);
-      return d1Done === 0 && d2Done === 0 && todayPct < 50;
-    },
-    get habitsNeededFor50() {
-      if (!this.isPenaltyActive || !this.habits.length) return 0;
-      const target = Math.ceil(this.habits.length * 0.5);
-      return Math.max(1, target - this.completedTodayCount);
-    },
-    get stageId() {
-      if (this.isPenaltyActive) return 'doomer';
-      const pct = this.dailyCompletionPct;
-      if (pct === 100) return 'gigachad';
-      if (pct >= 80) return 'bloomer';
-      if (pct >= 50) return 'wojak';
-      if (pct >= 20) return 'soyjak';
-      return 'doomer';
-    },
     get stageTitle() {
-      const titles = {
-        doomer: 'Withered Doomer',
-        soyjak: 'Crying Soyjak',
-        wojak: 'Locked-In Wojak',
-        bloomer: 'Sunlit Bloomer',
-        gigachad: 'Nordic GigaChad',
-      };
-      return titles[this.stageId] || 'Withered Doomer';
-    },
-    get stageSubtitle() {
-      const subs = {
-        doomer: '0% - 19% Concluído',
-        soyjak: '20% - 49% Concluído',
-        wojak: '50% - 79% Concluído',
-        bloomer: '80% - 99% Concluído',
-        gigachad: '100% Concluído: Aura Máxima',
-      };
-      return subs[this.stageId] || '0% - 19% Concluído';
+      const pct = this.dailyCompletionPct;
+      if (pct === 100) return "GigaChad Supremo";
+      if (pct >= 80) return "Bloomer Ascendente";
+      if (pct >= 50) return "Wojak em Combate";
+      if (pct >= 20) return "Soyjak em Risco";
+      return "Doomer Inicial";
     },
     get stageEmoji() {
       const pct = this.dailyCompletionPct;
@@ -860,6 +685,11 @@ function createStudioEnvMap(THREE, renderer) {
     },
 
     init() {
+      const saved = localStorage.getItem('forge_completions');
+      if (saved) {
+        try { this.completions = JSON.parse(saved); } catch(e) {}
+      }
+      this.loadTodos();
       this.loadJournal();
       this.loadWater();
       this.$nextTick(() => {
@@ -887,45 +717,16 @@ function createStudioEnvMap(THREE, renderer) {
       this.$nextTick(() => { if (window.lucide) window.lucide.createIcons(); });
     },
 
-    isHabitDoneOnDate(habitId, dateStr) {
-      return this.completions.some(c => c.habit_id === habitId && c.date === dateStr);
-    },
     isHabitDone(habitId) {
-      return this.isHabitDoneOnDate(habitId, this.selectedDateStr);
+      return !!this.completions[`${habitId}_${this.selectedDateStr}`];
     },
-    async toggleHabitToday(habitId) {
-      const dateStr = this.selectedDateStr;
-      const existsIdx = this.completions.findIndex(c => c.habit_id === habitId && c.date === dateStr);
-      if (existsIdx !== -1) {
-        this.completions.splice(existsIdx, 1);
-      } else {
-        this.completions.push({ id: `tmp_${Date.now()}`, habit_id: habitId, date: dateStr });
-      }
-      this.$nextTick(() => { if (window.lucide) window.lucide.createIcons(); });
-
-      try {
-        const res = await fetch('/api/completions/toggle', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ habit_id: habitId, date: dateStr }),
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data.completions)) {
-            this.completions = data.completions;
-          }
-          if (data.wojak && window.Alpine && Alpine.store('ascend')) {
-            Alpine.store('ascend').setWojak(data.wojak);
-          }
-          if (Array.isArray(data.unlockedBadges) && window.Alpine && Alpine.store('ascend')) {
-            data.unlockedBadges.forEach(b => {
-              Alpine.store('ascend').toast(`🏆 Ascensão Desbloqueada: ${b.name}!`, b.description || '');
-            });
-          }
-        }
-      } catch (err) {
-        console.error('Erro ao sincronizar conclusão:', err);
-      }
+    toggleHabitToday(habitId) {
+      const key = `${habitId}_${this.selectedDateStr}`;
+      const next = { ...this.completions };
+      if (next[key]) delete next[key];
+      else next[key] = true;
+      this.completions = next;
+      localStorage.setItem('forge_completions', JSON.stringify(this.completions));
       this.$nextTick(() => { if (window.lucide) window.lucide.createIcons(); });
     },
 
@@ -939,10 +740,10 @@ function createStudioEnvMap(THREE, renderer) {
         return `${y}-${m}-${dayNum}`;
       };
       const curStr = fmt(cursor);
-      if (!this.isHabitDoneOnDate(habitId, curStr)) {
+      if (!this.completions[`${habitId}_${curStr}`]) {
         cursor.setDate(cursor.getDate() - 1);
       }
-      while (this.isHabitDoneOnDate(habitId, fmt(cursor))) {
+      while (this.completions[`${habitId}_${fmt(cursor)}`]) {
         streak++;
         cursor.setDate(cursor.getDate() - 1);
       }
@@ -1145,42 +946,16 @@ function createStudioEnvMap(THREE, renderer) {
       }
     },
 
-    async initWater3D() {
+    initWater3D() {
       const container = this.$refs.waterCanvasContainer;
       const mount = this.$refs.waterCanvasMount;
       if (!container || !mount) return;
 
-      if (!window.THREE || !window.THREE.GLTFLoader) {
-        try {
-          if (window.__ascendLoadScripts) {
-            await window.__ascendLoadScripts([
-              'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
-              'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js',
-            ]);
-          } else {
-            setTimeout(() => this.initWater3D(), 120);
-            return;
-          }
-        } catch (err) {
-          this.waterWebglError = true;
-          return;
-        }
-      }
-
-      if (!document.body.contains(container)) return;
       const THREE = window.THREE;
       if (!THREE || !THREE.GLTFLoader) {
-        this.waterWebglError = true;
+        setTimeout(() => this.initWater3D(), 120);
         return;
       }
-
-      let destroyed = false;
-      let rafId = null;
-      let observer = null;
-      let resizeHandler = null;
-      let envMap = null;
-      let renderer = null;
-      let bodyGeometryRef = null;
 
       try {
         const width = mount.clientWidth || container.clientWidth || 220;
@@ -1191,7 +966,7 @@ function createStudioEnvMap(THREE, renderer) {
         camera.position.set(0, 0.05, 4.85);
         camera.lookAt(0, 0, 0);
 
-        renderer = new THREE.WebGLRenderer({
+        const renderer = new THREE.WebGLRenderer({
           antialias: true,
           alpha: true,
           powerPreference: "high-performance",
@@ -1413,7 +1188,6 @@ function createStudioEnvMap(THREE, renderer) {
         loader.load(
           "/static/models/gigachad_vessel.glb",
           (gltf) => {
-            if (destroyed) return;
             const root = gltf.scene;
             let bodyGeometry = null;
 
@@ -1424,7 +1198,6 @@ function createStudioEnvMap(THREE, renderer) {
             });
 
             if (bodyGeometry) {
-              bodyGeometryRef = bodyGeometry;
               bodyGeometry.computeBoundingBox();
               const bbox = bodyGeometry.boundingBox;
               const sizeY = Math.max(0.01, bbox.max.y - bbox.min.y);
@@ -1508,8 +1281,7 @@ function createStudioEnvMap(THREE, renderer) {
         observer.observe(container);
 
         const animate = () => {
-          if (destroyed) return;
-          rafId = requestAnimationFrame(animate);
+          requestAnimationFrame(animate);
           if (!isVisible || document.hidden) return;
 
           const step = prefersReducedMotion ? 0.15 : 0.055;
@@ -1561,43 +1333,20 @@ function createStudioEnvMap(THREE, renderer) {
         this.waterWebglReady = true;
         animate();
 
-        resizeHandler = () => {
-          if (destroyed || !container || !mount || !renderer) return;
+        window.addEventListener("resize", () => {
+          if (!container || !mount || !renderer) return;
           const w = mount.clientWidth || container.clientWidth || 220;
           const h = mount.clientHeight || container.clientHeight || 270;
           camera.aspect = w / h;
           camera.updateProjectionMatrix();
           renderer.setSize(w, h);
-        };
-        window.addEventListener("resize", resizeHandler);
-
-        if (window.__ascendOnLeave) {
-          window.__ascendOnLeave(() => {
-            destroyed = true;
-            if (rafId) cancelAnimationFrame(rafId);
-            if (observer) observer.disconnect();
-            if (resizeHandler) window.removeEventListener("resize", resizeHandler);
-            try {
-              pedestalGeo.dispose();
-              pedestalMat.dispose();
-              ringGeo.dispose();
-              ringMat.dispose();
-              bubbleGeo.dispose();
-              bubbleMat.dispose();
-              xRayGlassMat.dispose();
-              muscleLiquidMat.dispose();
-              if (bodyGeometryRef) bodyGeometryRef.dispose();
-              if (envMap) envMap.dispose();
-              if (renderer) renderer.dispose();
-            } catch (disposeErr) {}
-            if (mount) mount.innerHTML = "";
-          });
-        }
+        });
       } catch(err) {
         console.error("Three.js error in hydro reactor:", err);
         this.waterWebglError = true;
       }
     }
   }));
+});
 </script>
 {% endblock %}

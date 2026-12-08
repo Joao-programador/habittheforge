@@ -31,26 +31,11 @@
   </div>
 
   <!-- Colors -->
-  <div class="surface-card p-6 space-y-5" x-data="{
+  <div class="surface-card p-6 space-y-5" x-data="{ 
       primary_colors: ['#4f46e5', '#7c3aed', '#ec4899', '#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6'],
       accent_colors: ['#818cf8', '#a78bfa', '#f472b6', '#fb7185', '#fbbf24', '#34d399', '#22d3ee', '#60a5fa'],
       primary_color: '#4f46e5',
-      accent_color: '#818cf8',
-      init() {
-        if (window.__ascendApplySettings) {
-          const cur = window.__ascendApplySettings();
-          this.primary_color = cur.primary_color || '#4f46e5';
-          this.accent_color = cur.accent_color || '#818cf8';
-        }
-      },
-      setPrimary(c) {
-        this.primary_color = c;
-        if (window.__ascendApplySettings) window.__ascendApplySettings({ primary_color: c });
-      },
-      setAccent(c) {
-        this.accent_color = c;
-        if (window.__ascendApplySettings) window.__ascendApplySettings({ accent_color: c });
-      }
+      accent_color: '#818cf8'
   }">
     <div class="flex items-center gap-3">
       <i data-lucide="palette" class="w-5 h-5 text-primary"></i>
@@ -65,8 +50,7 @@
       <div class="flex gap-2 flex-wrap">
         <template x-for="c in primary_colors" :key="c">
           <button
-            type="button"
-            @click="setPrimary(c)"
+            @click="primary_color = c"
             :class="primary_color === c ? 'ring-2 ring-offset-2 ring-offset-background ring-foreground' : ''"
             class="w-10 h-10 rounded-xl transition-all hover:scale-110"
             :style="`background: ${c}`"
@@ -80,8 +64,7 @@
       <div class="flex gap-2 flex-wrap">
         <template x-for="c in accent_colors" :key="c">
           <button
-            type="button"
-            @click="setAccent(c)"
+            @click="accent_color = c"
             :class="accent_color === c ? 'ring-2 ring-offset-2 ring-offset-background ring-foreground' : ''"
             class="w-10 h-10 rounded-xl transition-all hover:scale-110"
             :style="`background: ${c}`"
@@ -93,7 +76,10 @@
 
   <!-- Habits management -->
   <div class="surface-card p-6" x-data="{
-    habits: {{ (habits_json | default([])) | tojson | safe }},
+    habits: [
+      { id: 1, name: '50 flexões diárias', emoji: '💪', color: '#4f46e5' },
+      { id: 2, name: 'Ler 20 páginas', emoji: '📚', color: '#ec4899' }
+    ],
     deleteDialog: { open: false, habit: null },
     addDialog: { 
       open: false, 
@@ -104,34 +90,22 @@
       colorOptions: ['#4f46e5', '#8b5cf6', '#ec4899', '#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6', '#facc15', '#ef4444'],
       reset() { this.name = ''; this.emoji = '💪'; this.color = '#4f46e5'; }
     },
-    async confirmDelete() {
-      if (this.deleteDialog.habit) {
-        const id = this.deleteDialog.habit.id;
-        const res = await fetch(`/api/habits/${id}`, { method: 'DELETE' });
-        if (res.ok) {
-          this.habits = this.habits.filter(h => h.id !== id);
-        }
+    confirmDelete() {
+      if(this.deleteDialog.habit) {
+        this.habits = this.habits.filter(h => h.id !== this.deleteDialog.habit.id);
       }
       this.deleteDialog.open = false;
     },
-    async addHabit() {
+    addHabit() {
       if (!this.addDialog.name.trim()) return;
-      const res = await fetch('/api/habits', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: this.addDialog.name.trim(),
-          emoji: this.addDialog.emoji,
-          color: this.addDialog.color
-        })
+      this.habits.push({
+        id: Date.now(),
+        name: this.addDialog.name.trim(),
+        emoji: this.addDialog.emoji,
+        color: this.addDialog.color
       });
-      if (res.ok) {
-        const created = await res.json();
-        this.habits.push(created);
-        this.addDialog.open = false;
-        this.addDialog.reset();
-        this.$nextTick(() => { if (window.lucide) window.lucide.createIcons(); });
-      }
+      this.addDialog.open = false;
+      this.addDialog.reset();
     }
   }">
     <div class="flex items-center justify-between mb-4">
@@ -168,7 +142,7 @@
     </div>
 
     <!-- AlertDialog Delete -->
-    <div x-show="deleteDialog.open" x-cloak class="relative z-50" aria-labelledby="alert-dialog-title" role="dialog" aria-modal="true">
+    <div x-show="deleteDialog.open" class="relative z-50" aria-labelledby="alert-dialog-title" role="dialog" aria-modal="true" style="display: none;">
       <div x-show="deleteDialog.open" x-transition.opacity class="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm"></div>
       <div class="fixed inset-0 z-50 flex items-end justify-center p-4 sm:items-center sm:p-0">
         <div x-show="deleteDialog.open" 
@@ -193,7 +167,7 @@
     </div>
 
     <!-- Dialog Add Habit -->
-    <div x-show="addDialog.open" x-cloak class="relative z-50" aria-labelledby="dialog-title" role="dialog" aria-modal="true">
+    <div x-show="addDialog.open" class="relative z-50" aria-labelledby="dialog-title" role="dialog" aria-modal="true" style="display: none;">
       <div x-show="addDialog.open" x-transition.opacity class="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm"></div>
       <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
         <div x-show="addDialog.open"

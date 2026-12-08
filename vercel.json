@@ -1,18 +1,8 @@
 {
-  "version": 2,
-  "builds": [
+  "rewrites": [
     {
-      "src": "api/index.py",
-      "use": "@vercel/python",
-      "config": {
-        "excludeFiles": "{src/**,public/**,node_modules/**,venv/**,.venv/**,__pycache__/**,test_*.py,tailwind.config.js,static/css/input.css,static/assets/*.blend,static/assets/*.mp4}"
-      }
-    }
-  ],
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "api/index.py"
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
