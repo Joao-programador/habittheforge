@@ -10,52 +10,32 @@
     display: none !important;
   }
 
-  /* Variáveis de Design Editorial: Modo Papel (Padrão) e Modo Noturno isolados */
+  /* Design Editorial fluido integrado ao Modo Escuro do ASCEND e à Cor Primária escolhida */
   .reading-notebook {
-    --bg-paper: #F5F0E6;
-    --bg-surface: #FAF7F0;
-    --bg-subtle: #ECE5D8;
-    --ink-primary: #1B1815;
-    --ink-secondary: #5E564D;
-    --ink-muted: #8C8275;
-    --border-hairline: #D8CFC0;
-    --border-strong: #BCAE99;
-    --crimson: #7E1D21;
-    --crimson-hover: #631518;
-    --crimson-soft: rgba(126, 29, 33, 0.09);
-    --gold: #9A7B4F;
-    --gold-soft: rgba(154, 123, 79, 0.14);
-    --forest: #2D5238;
-    --forest-soft: rgba(45, 82, 56, 0.10);
-
-    background-color: var(--bg-paper);
-    color: var(--ink-primary);
-    border-color: var(--border-hairline);
-    font-family: 'Inter', system-ui, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
-  }
-
-  .reading-notebook.reading-dark {
-    --bg-paper: #141210;
-    --bg-surface: #1B1815;
-    --bg-subtle: #24201C;
-    --ink-primary: #ECE5D8;
-    --ink-secondary: #A69C8E;
-    --ink-muted: #756B5F;
-    --border-hairline: #2E2924;
-    --border-strong: #463E36;
-    --crimson: #B83A3F;
-    --crimson-hover: #CC474C;
-    --crimson-soft: rgba(184, 58, 63, 0.15);
+    --bg-paper: hsl(var(--background));
+    --bg-surface: hsl(var(--card));
+    --bg-subtle: hsl(var(--secondary));
+    --ink-primary: hsl(var(--foreground));
+    --ink-secondary: hsl(var(--muted-foreground));
+    --ink-muted: hsl(var(--muted-foreground) / 0.8);
+    --border-hairline: hsl(var(--border) / 0.55);
+    --border-strong: hsl(var(--border));
+    --crimson: hsl(var(--primary));
+    --crimson-hover: hsl(var(--primary) / 0.86);
+    --crimson-soft: hsl(var(--primary) / 0.14);
     --gold: #C2A26B;
     --gold-soft: rgba(194, 162, 107, 0.16);
     --forest: #5E946E;
     --forest-soft: rgba(94, 148, 110, 0.15);
+
+    background-color: transparent;
+    color: var(--ink-primary);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
 
-  /* Isolamento contra overrides globais do base.html (Archivo Black e border-border) */
+  /* Isolamento tipográfico editorial contra overrides globais (Archivo Black) */
   .reading-notebook *,
   .reading-notebook *::before,
   .reading-notebook *::after {
@@ -90,19 +70,7 @@
   }
 
   .reading-notebook ::selection {
-    background-color: rgba(126, 29, 33, 0.22);
-  }
-
-  /* Textura sutil de papel algodão restrita ao caderno */
-  .reading-notebook::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    opacity: 0.025;
-    background-image: radial-gradient(var(--ink-primary) 0.5px, transparent 0.5px);
-    background-size: 16px 16px;
-    z-index: 0;
+    background-color: hsl(var(--primary) / 0.25);
   }
 
   .reading-notebook .tabular {
@@ -111,19 +79,20 @@
 
   /* Filete duplo característico de encadernação clássica */
   .reading-notebook .double-rule {
-    border-top: 1.5px solid var(--ink-primary);
+    border-top: 1.5px solid hsl(var(--foreground) / 0.75);
     border-bottom: 1px solid var(--border-hairline);
     height: 4px;
   }
 
-  /* Cartões e controles editoriais */
+  /* Cartões e controles alinhados ao surface-card do ASCEND */
   .reading-notebook .editorial-card {
-    background-color: var(--bg-surface);
-    border: 1px solid var(--border-hairline);
+    background: linear-gradient(180deg, hsl(235 50% 13% / 0.92), hsl(235 50% 9% / 0.92));
+    box-shadow: 0 4px 24px -8px hsl(240 60% 2% / 0.6);
+    border: 1px solid hsl(var(--border) / 0.45);
   }
 
   .reading-notebook .editorial-input {
-    background-color: var(--bg-paper);
+    background-color: hsl(var(--background) / 0.85);
     border: 1px solid var(--border-hairline);
     color: var(--ink-primary);
     transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -218,18 +187,17 @@
 
 {% block content %}
 <div
-  class="reading-notebook relative rounded-2xl border shadow-2xl overflow-hidden min-h-[calc(100vh-8rem)]"
-  :class="{ 'reading-dark': darkMode }"
+  class="reading-notebook relative"
   x-data="readingNotebook()"
   x-init="init()"
   @keydown.escape.window="handleEscapeKey()"
 >
-  <!-- Container Principal Editorial -->
-  <div class="relative z-10 max-w-3xl mx-auto px-4 sm:px-8 pb-16">
+  <!-- Container Principal Editorial Fluido -->
+  <div class="relative z-10 max-w-4xl mx-auto pb-16">
 
     <!-- Barra Superior Discreta: Estante de Livros + Status + Fita Marca-Página -->
     <div class="flex items-start justify-between gap-3">
-      <div class="pt-3 flex items-center flex-wrap gap-2">
+      <div class="pt-1 flex items-center flex-wrap gap-2">
         <button
           id="btn-open-library"
           type="button"
@@ -324,35 +292,6 @@
 
         <!-- Ações Discretas do Topo -->
         <div class="flex items-center gap-1.5 shrink-0">
-          <button
-            id="btn-theme"
-            type="button"
-            @click="toggleDarkMode()"
-            aria-label="Alternar modo papel e noturno"
-            title="Modo Papel / Noite"
-            class="p-2.5 rounded-lg border transition-colors"
-            style="border-color: var(--border-hairline); color: var(--ink-secondary); background-color: var(--bg-surface);"
-          >
-            <template x-if="darkMode">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-                <circle cx="12" cy="12" r="5"></circle>
-                <line x1="12" y1="1" x2="12" y2="3"></line>
-                <line x1="12" y1="21" x2="12" y2="23"></line>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
-                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
-                <line x1="1" y1="12" x2="3" y2="12"></line>
-                <line x1="21" y1="12" x2="23" y2="12"></line>
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
-                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
-              </svg>
-            </template>
-            <template x-if="!darkMode">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-              </svg>
-            </template>
-          </button>
-
           <button
             id="btn-settings"
             type="button"
@@ -1209,7 +1148,7 @@
                     @click="removeEditorPhoto(photo.id)"
                     title="Remover foto"
                     class="absolute top-1 right-1 w-5 h-5 rounded-full flex items-center justify-center text-xs"
-                    style="background-color: rgba(126,29,33,0.9); color: #FAF7F0;"
+                    style="background-color: hsl(var(--primary)); color: #FAF7F0;"
                   >×</button>
                 </div>
               </template>
@@ -1378,7 +1317,7 @@
                     :checked="sec.included"
                     @change="toggleSectionIncluded(sec)"
                     title="Incluir na meta de leitura"
-                    class="w-4 h-4 accent-[#7E1D21] cursor-pointer"
+                    class="w-4 h-4 accent-[hsl(var(--primary))] cursor-pointer"
                   />
                 </div>
 

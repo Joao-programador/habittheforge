@@ -178,8 +178,8 @@ def run_all_tests():
             html = r_auth.text
             assert "reading-notebook" in html
             assert "Cormorant Garamond" in html
-            assert "--bg-paper: #F5F0E6" in html
-            assert "--crimson: #7E1D21" in html
+            assert "--bg-paper: hsl(var(--background))" in html
+            assert "--crimson: hsl(var(--primary))" in html
             assert "/static/js/reading_notebook.js" in html
 
         secret = os.environ.get("GEMINI_API_KEY", "")

@@ -31,11 +31,26 @@
   </div>
 
   <!-- Colors -->
-  <div class="surface-card p-6 space-y-5" x-data="{ 
+  <div class="surface-card p-6 space-y-5" x-data="{
       primary_colors: ['#4f46e5', '#7c3aed', '#ec4899', '#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#3b82f6'],
       accent_colors: ['#818cf8', '#a78bfa', '#f472b6', '#fb7185', '#fbbf24', '#34d399', '#22d3ee', '#60a5fa'],
       primary_color: '#4f46e5',
-      accent_color: '#818cf8'
+      accent_color: '#818cf8',
+      init() {
+        if (window.__ascendApplySettings) {
+          const cur = window.__ascendApplySettings();
+          this.primary_color = cur.primary_color || '#4f46e5';
+          this.accent_color = cur.accent_color || '#818cf8';
+        }
+      },
+      setPrimary(c) {
+        this.primary_color = c;
+        if (window.__ascendApplySettings) window.__ascendApplySettings({ primary_color: c });
+      },
+      setAccent(c) {
+        this.accent_color = c;
+        if (window.__ascendApplySettings) window.__ascendApplySettings({ accent_color: c });
+      }
   }">
     <div class="flex items-center gap-3">
       <i data-lucide="palette" class="w-5 h-5 text-primary"></i>
@@ -50,7 +65,8 @@
       <div class="flex gap-2 flex-wrap">
         <template x-for="c in primary_colors" :key="c">
           <button
-            @click="primary_color = c"
+            type="button"
+            @click="setPrimary(c)"
             :class="primary_color === c ? 'ring-2 ring-offset-2 ring-offset-background ring-foreground' : ''"
             class="w-10 h-10 rounded-xl transition-all hover:scale-110"
             :style="`background: ${c}`"
@@ -64,7 +80,8 @@
       <div class="flex gap-2 flex-wrap">
         <template x-for="c in accent_colors" :key="c">
           <button
-            @click="accent_color = c"
+            type="button"
+            @click="setAccent(c)"
             :class="accent_color === c ? 'ring-2 ring-offset-2 ring-offset-background ring-foreground' : ''"
             class="w-10 h-10 rounded-xl transition-all hover:scale-110"
             :style="`background: ${c}`"
