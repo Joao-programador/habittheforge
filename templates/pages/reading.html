@@ -226,21 +226,6 @@
           </svg>
           <span>Novo livro por foto</span>
         </button>
-
-        <!-- Indicador Discreto de Sincronização com Banco de Dados -->
-        <span
-          class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px]"
-          style="color: var(--ink-muted);"
-          :title="dbReady ? 'Livros persistidos no banco de dados Supabase' : 'Tabela SQL pendente no Supabase — cache local ativo'"
-        >
-          <span
-            class="w-1.5 h-1.5 rounded-full inline-block"
-            :style="{
-              backgroundColor: syncState === 'synced' ? 'var(--forest)' : syncState === 'saving' ? 'var(--gold)' : syncState === 'error' ? 'var(--crimson)' : 'var(--gold)'
-            }"
-          ></span>
-          <span x-text="syncState === 'synced' ? 'Sincronizado' : syncState === 'saving' ? 'Salvando...' : syncState === 'error' ? 'Erro ao salvar' : 'Modo local'"></span>
-        </span>
       </div>
 
       <div class="pr-4 sm:pr-6">
