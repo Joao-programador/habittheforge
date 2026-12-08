@@ -1,5 +1,10 @@
 {% extends "base.html" %}
 
+{% block head_extra %}
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+{% endblock %}
+
 {% block content %}
 <div x-data="dailyCockpitData()" x-init="init()">
     <div class="space-y-5">

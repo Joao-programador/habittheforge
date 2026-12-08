@@ -1527,5 +1527,5 @@
 <script>
   window.__READING_INITIAL_STATE__ = {{ initial_state_json | tojson | safe }};
 </script>
-<script src="/static/js/reading_notebook.js"></script>
+<script src="/static/js/reading_notebook.js?v={{ static_v | default('1') }}"></script>
 {% endblock %}

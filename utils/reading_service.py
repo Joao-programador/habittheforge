@@ -4,9 +4,10 @@ import os
 import re
 from typing import Any, List, Optional
 
-from google import genai
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from supabase import Client
+
+from utils.ascend_service import _QUERY_POOL, get_cached_user_data, invalidate_user_cache
 
 
 # ---------------------------------------------------------------------------
@@ -183,6 +184,8 @@ def _extract_toc_sync(photos: List[TocPhotoInput]) -> dict[str, Any]:
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY não configurada no servidor.")
 
+    from google import genai
+
     client = genai.Client(
         api_key=api_key,
         http_options={
@@ -291,9 +294,9 @@ def _row_to_book_dict(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def load_reading_state(supabase: Client, user_id: str) -> dict[str, Any]:
-    try:
-        books_res = (
+def _load_reading_state_uncached(supabase: Client, user_id: str) -> dict[str, Any]:
+    def _load_books():
+        return (
             supabase.table("reading_books")
             .select("*")
             .eq("user_id", user_id)
@@ -301,13 +304,21 @@ def load_reading_state(supabase: Client, user_id: str) -> dict[str, Any]:
             .order("created_at")
             .execute()
         )
-        prefs_res = (
+
+    def _load_prefs():
+        return (
             supabase.table("reading_preferences")
             .select("*")
             .eq("user_id", user_id)
             .limit(1)
             .execute()
         )
+
+    try:
+        f_books = _QUERY_POOL.submit(_load_books)
+        f_prefs = _QUERY_POOL.submit(_load_prefs)
+        books_res = f_books.result()
+        prefs_res = f_prefs.result()
     except Exception as exc:
         if _is_missing_table_error(exc):
             return {
@@ -333,6 +344,15 @@ def load_reading_state(supabase: Client, user_id: str) -> dict[str, Any]:
         "darkMode": bool(prefs.get("paper_dark_mode", False)),
         "books": books,
     }
+
+
+def load_reading_state(supabase: Client, user_id: str) -> dict[str, Any]:
+    return get_cached_user_data(
+        supabase,
+        user_id,
+        "reading_state",
+        lambda: _load_reading_state_uncached(supabase, user_id),
+    )
 
 
 def save_reading_state(supabase: Client, user_id: str, payload: ReadingStatePayload) -> dict[str, Any]:
@@ -393,6 +413,8 @@ def save_reading_state(supabase: Client, user_id: str, payload: ReadingStatePayl
         },
         on_conflict="user_id",
     ).execute()
+
+    invalidate_user_cache(user_id, {"reading_state"})
 
     return {
         "saved": True,

@@ -1,10 +1,10 @@
+import asyncio
 import os
 from typing import Awaitable, Callable, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
-from supabase import Client
 
 from utils.ascend_service import get_db_client
 from utils.reading_service import (
@@ -28,24 +28,30 @@ def create_reading_router(
         if not user_id:
             return RedirectResponse(url="/auth", status_code=302)
 
-        try:
-            db = get_db_client(getattr(request.state, "access_token", None))
-            initial_state = load_reading_state(db, user_id)
-        except Exception:
-            initial_state = {
-                "dbReady": False,
-                "activeBookId": None,
-                "darkMode": False,
-                "books": [],
-            }
+        async def _load_state():
+            try:
+                db = get_db_client(getattr(request.state, "access_token", None))
+                return await asyncio.to_thread(load_reading_state, db, user_id)
+            except Exception:
+                return {
+                    "dbReady": False,
+                    "activeBookId": None,
+                    "darkMode": False,
+                    "books": [],
+                }
 
         context = {
             "title": "Caderno de Leitura - Habit Forge",
-            "initial_state_json": initial_state,
         }
         if build_shell_context:
-            shell = await build_shell_context(request, user_id)
+            initial_state, shell = await asyncio.gather(
+                _load_state(),
+                build_shell_context(request, user_id),
+            )
+            context["initial_state_json"] = initial_state
             context.update(shell)
+        else:
+            context["initial_state_json"] = await _load_state()
 
         return templates.TemplateResponse(
             request=request,
@@ -58,7 +64,7 @@ def create_reading_router(
         if not user_id:
             raise HTTPException(status_code=401, detail="Não autenticado.")
         db = get_db_client(getattr(request.state, "access_token", None))
-        return load_reading_state(db, user_id)
+        return await asyncio.to_thread(load_reading_state, db, user_id)
 
     @router.put("/api/reading/state")
     async def put_reading_state(
@@ -69,7 +75,7 @@ def create_reading_router(
         if not user_id:
             raise HTTPException(status_code=401, detail="Não autenticado.")
         db = get_db_client(getattr(request.state, "access_token", None))
-        return save_reading_state(db, user_id, payload)
+        return await asyncio.to_thread(save_reading_state, db, user_id, payload)
 
     @router.post("/api/reading/extract-toc")
     async def extract_toc_endpoint(

@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 
+{% block head_extra %}
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+{% endblock %}
+
 {% block content %}
 <div x-data="habitsData()" x-init="init()">
     <div class="space-y-6">
@@ -267,7 +271,11 @@ window.evolutionChart = null;
 
 window.renderEvolutionChart = function(labels, data) {
   const canvas = document.getElementById('evolutionAreaChart');
-  if (!canvas || !window.Chart) return;
+  if (!canvas) return;
+  if (!window.Chart) {
+    setTimeout(() => window.renderEvolutionChart(labels, data), 60);
+    return;
+  }
 
   const ctx = canvas.getContext('2d');
   const gradient = ctx.createLinearGradient(0, 0, 0, 220);

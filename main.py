@@ -1,12 +1,19 @@
 import asyncio
-import json
+import base64
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+import hashlib
+import json
+import os
 from pathlib import Path
+import threading
+import time
 from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, Response
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -15,20 +22,94 @@ from pydantic import BaseModel
 from utils.anti_habits_router import create_anti_habits_router
 from utils.ascend_service import (
     BADGE_LIST,
+    cached_get_anti_habits_snapshot,
+    cached_get_user_badges,
+    cached_get_user_completions,
+    cached_get_user_habits,
+    cached_get_user_planner_events,
+    cached_get_user_todos,
     compute_wojak_summary,
     create_auth_client,
     evaluate_and_unlock_habit_badges,
-    get_anti_habits_snapshot,
     get_db_client,
-    get_user_badges,
     get_user_completions,
     get_user_habits,
-    get_user_planner_events,
+    invalidate_user_cache,
 )
 from utils.reading_router import create_reading_router
 
 BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
+
+_STATIC_V = (os.environ.get("VERCEL_GIT_COMMIT_SHA") or "")[:8] or str(int(time.time()))
+
+_AUTH_CACHE_LOCK = threading.Lock()
+_AUTH_TOKEN_CACHE: "OrderedDict[str, tuple[float, str, str]]" = OrderedDict()
+_MAX_AUTH_CACHE = 512
+_AUTH_CACHE_TTL_SECONDS = 180.0
+
+
+def _extract_jwt_exp(token: str) -> Optional[float]:
+    try:
+        parts = token.split(".")
+        if len(parts) < 2:
+            return None
+        payload_b64 = parts[1] + ("=" * ((4 - len(parts[1]) % 4) % 4))
+        payload = json.loads(base64.urlsafe_b64decode(payload_b64.encode("ascii")).decode("utf-8"))
+        exp = payload.get("exp")
+        return float(exp) if exp is not None else None
+    except Exception:
+        return None
+
+
+def _token_digest(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _lookup_cached_auth(token: str) -> Optional[tuple[str, str]]:
+    if not token:
+        return None
+    digest = _token_digest(token)
+    now = time.time()
+    with _AUTH_CACHE_LOCK:
+        entry = _AUTH_TOKEN_CACHE.get(digest)
+        if entry is None:
+            return None
+        expires_at, user_id, email = entry
+        if expires_at > now:
+            _AUTH_TOKEN_CACHE.move_to_end(digest)
+            return user_id, email
+        _AUTH_TOKEN_CACHE.pop(digest, None)
+    return None
+
+
+def _cache_auth_token(token: str, user_id: str, email: str = "") -> None:
+    if not token or not user_id:
+        return
+    now = time.time()
+    exp = _extract_jwt_exp(token)
+    if exp is not None:
+        expires_at = min(now + _AUTH_CACHE_TTL_SECONDS, exp - 10.0)
+        if expires_at <= now:
+            return
+    else:
+        expires_at = now + 120.0
+    digest = _token_digest(token)
+    with _AUTH_CACHE_LOCK:
+        _AUTH_TOKEN_CACHE[digest] = (expires_at, user_id, email or "")
+        _AUTH_TOKEN_CACHE.move_to_end(digest)
+        while len(_AUTH_TOKEN_CACHE) > _MAX_AUTH_CACHE:
+            _AUTH_TOKEN_CACHE.popitem(last=False)
+
+
+def _evict_auth_token(token: Optional[str]) -> Optional[str]:
+    if not token:
+        return None
+    digest = _token_digest(token)
+    with _AUTH_CACHE_LOCK:
+        entry = _AUTH_TOKEN_CACHE.pop(digest, None)
+        return entry[1] if entry else None
+
 
 try:
     supabase = create_auth_client()
@@ -94,13 +175,24 @@ async def get_user_id(request: Request) -> Optional[str]:
     refresh_token = request.cookies.get("sb-refresh-token")
 
     if token:
+        hit = _lookup_cached_auth(token)
+        if hit is not None:
+            uid, email = hit
+            request.state.user_id = uid
+            request.state.user_email = email
+            request.state.access_token = token
+            return uid
+
         try:
             user_res = await asyncio.to_thread(supabase.auth.get_user, token)
             if user_res and user_res.user:
-                request.state.user_id = user_res.user.id
-                request.state.user_email = user_res.user.email or ""
+                uid = user_res.user.id
+                email = user_res.user.email or ""
+                request.state.user_id = uid
+                request.state.user_email = email
                 request.state.access_token = token
-                return user_res.user.id
+                _cache_auth_token(token, uid, email)
+                return uid
         except Exception:
             pass
 
@@ -109,11 +201,14 @@ async def get_user_id(request: Request) -> Optional[str]:
             auth_client = create_auth_client()
             refreshed = await asyncio.to_thread(auth_client.auth.refresh_session, refresh_token)
             if refreshed and refreshed.user and refreshed.session:
-                request.state.user_id = refreshed.user.id
-                request.state.user_email = refreshed.user.email or ""
+                uid = refreshed.user.id
+                email = refreshed.user.email or ""
+                request.state.user_id = uid
+                request.state.user_email = email
                 request.state.access_token = refreshed.session.access_token
                 request.state.refreshed_session = refreshed.session
-                return refreshed.user.id
+                _cache_auth_token(refreshed.session.access_token, uid, email)
+                return uid
         except Exception:
             pass
 
@@ -139,11 +234,19 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=500)
 
 
 @app.middleware("http")
-async def refresh_cookie_middleware(request: Request, call_next):
+async def refresh_cookie_and_cache_middleware(request: Request, call_next):
     response = await call_next(request)
+    path = request.url.path
+    if path.startswith("/static/") and response.status_code == 200 and "cache-control" not in response.headers:
+        if path.startswith("/static/js/"):
+            response.headers["Cache-Control"] = "public, max-age=3600, stale-while-revalidate=86400"
+        else:
+            response.headers["Cache-Control"] = "public, max-age=604800, stale-while-revalidate=2592000"
+
     refreshed = getattr(request.state, "refreshed_session", None)
     if refreshed and getattr(refreshed, "access_token", None):
         _set_auth_cookies(
@@ -157,6 +260,7 @@ async def refresh_cookie_middleware(request: Request, call_next):
 
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
+templates.env.globals["static_v"] = _STATIC_V
 
 
 async def build_shell_context(
@@ -164,17 +268,18 @@ async def build_shell_context(
     user_id: str,
     habits: Optional[List[Dict[str, Any]]] = None,
     completions: Optional[List[Dict[str, Any]]] = None,
+    anti_habits: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     db = get_db_client(getattr(request.state, "access_token", None))
 
     async def load_h():
-        return habits if habits is not None else await asyncio.to_thread(get_user_habits, db, user_id)
+        return habits if habits is not None else await asyncio.to_thread(cached_get_user_habits, db, user_id)
 
     async def load_c():
-        return completions if completions is not None else await asyncio.to_thread(get_user_completions, db, user_id)
+        return completions if completions is not None else await asyncio.to_thread(cached_get_user_completions, db, user_id)
 
     async def load_ah():
-        return await asyncio.to_thread(get_anti_habits_snapshot, db, user_id)
+        return anti_habits if anti_habits is not None else await asyncio.to_thread(cached_get_anti_habits_snapshot, db, user_id)
 
     h_list, c_list, ah_snap = await asyncio.gather(load_h(), load_c(), load_ah())
     wojak = compute_wojak_summary(h_list, c_list)
@@ -203,8 +308,15 @@ async def auth(request: Request):
 async def login(request: Request, email: str = Form(...), password: str = Form(...)):
     try:
         auth_client = create_auth_client()
-        auth_response = auth_client.auth.sign_in_with_password({"email": email, "password": password})
+        auth_response = await asyncio.to_thread(
+            auth_client.auth.sign_in_with_password, {"email": email, "password": password}
+        )
         if auth_response.user and auth_response.session:
+            _cache_auth_token(
+                auth_response.session.access_token,
+                auth_response.user.id,
+                auth_response.user.email or email,
+            )
             res = Response(status_code=200)
             _set_auth_cookies(
                 res,
@@ -223,8 +335,15 @@ async def login(request: Request, email: str = Form(...), password: str = Form(.
 async def signup(request: Request, email: str = Form(...), password: str = Form(...)):
     try:
         auth_client = create_auth_client()
-        auth_response = auth_client.auth.sign_up({"email": email, "password": password})
+        auth_response = await asyncio.to_thread(
+            auth_client.auth.sign_up, {"email": email, "password": password}
+        )
         if auth_response.user and auth_response.session:
+            _cache_auth_token(
+                auth_response.session.access_token,
+                auth_response.user.id,
+                auth_response.user.email or email,
+            )
             res = Response(status_code=200)
             _set_auth_cookies(
                 res,
@@ -241,7 +360,10 @@ async def signup(request: Request, email: str = Form(...), password: str = Form(
 
 @app.post("/logout")
 @app.get("/logout")
-async def logout():
+async def logout(request: Request):
+    evicted_uid = _evict_auth_token(request.cookies.get("sb-access-token"))
+    if evicted_uid:
+        invalidate_user_cache(evicted_uid)
     res = RedirectResponse(url="/auth", status_code=302)
     _clear_auth_cookies(res)
     return res
@@ -257,13 +379,15 @@ async def dashboard(request: Request, user_id: Optional[str] = Depends(get_user_
         return RedirectResponse(url="/auth", status_code=302)
 
     db = get_db_client(getattr(request.state, "access_token", None))
-    habits, completions, todos_res = await asyncio.gather(
-        asyncio.to_thread(get_user_habits, db, user_id),
-        asyncio.to_thread(get_user_completions, db, user_id),
-        asyncio.to_thread(lambda: db.table("todos").select("*").eq("user_id", user_id).execute()),
+    habits, completions, todos_data, anti_habits = await asyncio.gather(
+        asyncio.to_thread(cached_get_user_habits, db, user_id),
+        asyncio.to_thread(cached_get_user_completions, db, user_id),
+        asyncio.to_thread(cached_get_user_todos, db, user_id),
+        asyncio.to_thread(cached_get_anti_habits_snapshot, db, user_id),
     )
-    todos_data = list(todos_res.data or []) if todos_res else []
-    shell = await build_shell_context(request, user_id, habits=habits, completions=completions)
+    shell = await build_shell_context(
+        request, user_id, habits=habits, completions=completions, anti_habits=anti_habits
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -284,12 +408,15 @@ async def habits_page(request: Request, user_id: Optional[str] = Depends(get_use
         return RedirectResponse(url="/auth", status_code=302)
 
     db = get_db_client(getattr(request.state, "access_token", None))
-    habits, completions, badges = await asyncio.gather(
-        asyncio.to_thread(get_user_habits, db, user_id),
-        asyncio.to_thread(get_user_completions, db, user_id),
-        asyncio.to_thread(get_user_badges, db, user_id),
+    habits, completions, badges, anti_habits = await asyncio.gather(
+        asyncio.to_thread(cached_get_user_habits, db, user_id),
+        asyncio.to_thread(cached_get_user_completions, db, user_id),
+        asyncio.to_thread(cached_get_user_badges, db, user_id),
+        asyncio.to_thread(cached_get_anti_habits_snapshot, db, user_id),
     )
-    shell = await build_shell_context(request, user_id, habits=habits, completions=completions)
+    shell = await build_shell_context(
+        request, user_id, habits=habits, completions=completions, anti_habits=anti_habits
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -311,12 +438,15 @@ async def planner(request: Request, user_id: Optional[str] = Depends(get_user_id
         return RedirectResponse(url="/auth", status_code=302)
 
     db = get_db_client(getattr(request.state, "access_token", None))
-    habits, completions, events = await asyncio.gather(
-        asyncio.to_thread(get_user_habits, db, user_id),
-        asyncio.to_thread(get_user_completions, db, user_id),
-        asyncio.to_thread(get_user_planner_events, db, user_id),
+    habits, completions, events, anti_habits = await asyncio.gather(
+        asyncio.to_thread(cached_get_user_habits, db, user_id),
+        asyncio.to_thread(cached_get_user_completions, db, user_id),
+        asyncio.to_thread(cached_get_user_planner_events, db, user_id),
+        asyncio.to_thread(cached_get_anti_habits_snapshot, db, user_id),
     )
-    shell = await build_shell_context(request, user_id, habits=habits, completions=completions)
+    shell = await build_shell_context(
+        request, user_id, habits=habits, completions=completions, anti_habits=anti_habits
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -337,15 +467,16 @@ async def todos(request: Request, user_id: Optional[str] = Depends(get_user_id))
         return RedirectResponse(url="/auth", status_code=302)
 
     db = get_db_client(getattr(request.state, "access_token", None))
-    try:
-        response = await asyncio.to_thread(
-            lambda: db.table("todos").select("*").eq("user_id", user_id).execute()
-        )
-        todos_data = list(response.data or [])
-    except Exception:
-        todos_data = []
+    todos_data, habits, completions, anti_habits = await asyncio.gather(
+        asyncio.to_thread(cached_get_user_todos, db, user_id),
+        asyncio.to_thread(cached_get_user_habits, db, user_id),
+        asyncio.to_thread(cached_get_user_completions, db, user_id),
+        asyncio.to_thread(cached_get_anti_habits_snapshot, db, user_id),
+    )
 
-    shell = await build_shell_context(request, user_id)
+    shell = await build_shell_context(
+        request, user_id, habits=habits, completions=completions, anti_habits=anti_habits
+    )
     return templates.TemplateResponse(
         request=request,
         name="pages/todos.html",
@@ -371,9 +502,14 @@ async def achievements(request: Request, user_id: Optional[str] = Depends(get_us
         return RedirectResponse(url="/auth", status_code=302)
 
     db = get_db_client(getattr(request.state, "access_token", None))
-    badges, shell = await asyncio.gather(
-        asyncio.to_thread(get_user_badges, db, user_id),
-        build_shell_context(request, user_id),
+    badges, habits, completions, anti_habits = await asyncio.gather(
+        asyncio.to_thread(cached_get_user_badges, db, user_id),
+        asyncio.to_thread(cached_get_user_habits, db, user_id),
+        asyncio.to_thread(cached_get_user_completions, db, user_id),
+        asyncio.to_thread(cached_get_anti_habits_snapshot, db, user_id),
+    )
+    shell = await build_shell_context(
+        request, user_id, habits=habits, completions=completions, anti_habits=anti_habits
     )
 
     return templates.TemplateResponse(
@@ -394,8 +530,14 @@ async def settings(request: Request, user_id: Optional[str] = Depends(get_user_i
         return RedirectResponse(url="/auth", status_code=302)
 
     db = get_db_client(getattr(request.state, "access_token", None))
-    habits = await asyncio.to_thread(get_user_habits, db, user_id)
-    shell = await build_shell_context(request, user_id, habits=habits)
+    habits, completions, anti_habits = await asyncio.gather(
+        asyncio.to_thread(cached_get_user_habits, db, user_id),
+        asyncio.to_thread(cached_get_user_completions, db, user_id),
+        asyncio.to_thread(cached_get_anti_habits_snapshot, db, user_id),
+    )
+    shell = await build_shell_context(
+        request, user_id, habits=habits, completions=completions, anti_habits=anti_habits
+    )
 
     return templates.TemplateResponse(
         request=request,
@@ -436,7 +578,8 @@ async def create_todo(request: Request, todo: TodoCreate, user_id: Optional[str]
     data["user_id"] = user_id
     if not data["due_date"]:
         del data["due_date"]
-    res = db.table("todos").insert(data).execute()
+    res = await asyncio.to_thread(lambda: db.table("todos").insert(data).execute())
+    invalidate_user_cache(user_id, {"todos"})
     return res.data[0]
 
 
@@ -448,7 +591,10 @@ async def update_todo(request: Request, todo_id: str, todo: TodoUpdate, user_id:
     data = todo.model_dump(exclude_unset=True)
     if "due_date" in data and not data["due_date"]:
         data["due_date"] = None
-    res = db.table("todos").update(data).eq("id", todo_id).eq("user_id", user_id).execute()
+    res = await asyncio.to_thread(
+        lambda: db.table("todos").update(data).eq("id", todo_id).eq("user_id", user_id).execute()
+    )
+    invalidate_user_cache(user_id, {"todos"})
     return res.data[0] if res.data else {}
 
 
@@ -457,7 +603,10 @@ async def delete_todo(request: Request, todo_id: str, user_id: Optional[str] = D
     if not user_id:
         raise HTTPException(status_code=401)
     db = get_db_client(getattr(request.state, "access_token", None))
-    db.table("todos").delete().eq("id", todo_id).eq("user_id", user_id).execute()
+    await asyncio.to_thread(
+        lambda: db.table("todos").delete().eq("id", todo_id).eq("user_id", user_id).execute()
+    )
+    invalidate_user_cache(user_id, {"todos"})
     return {"success": True}
 
 
@@ -485,7 +634,8 @@ async def create_habit(request: Request, habit: HabitCreate, user_id: Optional[s
         "description": description_json,
         "user_id": user_id,
     }
-    res = db.table("habits").insert(data).execute()
+    res = await asyncio.to_thread(lambda: db.table("habits").insert(data).execute())
+    invalidate_user_cache(user_id, {"habits"})
     row = res.data[0]
 
     return {
@@ -503,7 +653,9 @@ async def update_habit(request: Request, habit_id: str, habit: HabitUpdate, user
         raise HTTPException(status_code=401)
     db = get_db_client(getattr(request.state, "access_token", None))
 
-    existing = db.table("habits").select("*").eq("id", habit_id).eq("user_id", user_id).execute()
+    existing = await asyncio.to_thread(
+        lambda: db.table("habits").select("*").eq("id", habit_id).eq("user_id", user_id).execute()
+    )
     if not existing.data:
         raise HTTPException(status_code=404)
 
@@ -521,7 +673,10 @@ async def update_habit(request: Request, habit_id: str, habit: HabitUpdate, user
     if habit.name:
         data["title"] = habit.name
 
-    db.table("habits").update(data).eq("id", habit_id).eq("user_id", user_id).execute()
+    await asyncio.to_thread(
+        lambda: db.table("habits").update(data).eq("id", habit_id).eq("user_id", user_id).execute()
+    )
+    invalidate_user_cache(user_id, {"habits"})
     return {"success": True}
 
 
@@ -530,7 +685,10 @@ async def delete_habit(request: Request, habit_id: str, user_id: Optional[str] =
     if not user_id:
         raise HTTPException(status_code=401)
     db = get_db_client(getattr(request.state, "access_token", None))
-    db.table("habits").delete().eq("id", habit_id).eq("user_id", user_id).execute()
+    await asyncio.to_thread(
+        lambda: db.table("habits").delete().eq("id", habit_id).eq("user_id", user_id).execute()
+    )
+    invalidate_user_cache(user_id, {"habits", "completions"})
     return {"success": True}
 
 
@@ -546,29 +704,32 @@ async def toggle_completion(request: Request, payload: CompletionToggle, user_id
     db = get_db_client(getattr(request.state, "access_token", None))
     date_str = payload.date[:10]
 
-    existing = (
-        db.table("completions")
-        .select("id")
-        .eq("user_id", user_id)
-        .eq("habit_id", payload.habit_id)
-        .eq("date", date_str)
-        .execute()
-    )
-    if existing.data:
-        for row in existing.data:
-            db.table("completions").delete().eq("id", row["id"]).eq("user_id", user_id).execute()
-        completed_now = False
-    else:
+    def _mutate_completion() -> bool:
+        existing = (
+            db.table("completions")
+            .select("id")
+            .eq("user_id", user_id)
+            .eq("habit_id", payload.habit_id)
+            .eq("date", date_str)
+            .execute()
+        )
+        if existing.data:
+            for row in existing.data:
+                db.table("completions").delete().eq("id", row["id"]).eq("user_id", user_id).execute()
+            return False
         db.table("completions").insert({
             "user_id": user_id,
             "habit_id": payload.habit_id,
             "date": date_str,
         }).execute()
-        completed_now = True
+        return True
+
+    completed_now = await asyncio.to_thread(_mutate_completion)
+    invalidate_user_cache(user_id, {"completions"})
 
     habits, completions = await asyncio.gather(
-        asyncio.to_thread(get_user_habits, db, user_id),
-        asyncio.to_thread(get_user_completions, db, user_id),
+        asyncio.to_thread(cached_get_user_habits, db, user_id),
+        asyncio.to_thread(cached_get_user_completions, db, user_id),
     )
     unlocked_badges: List[Dict[str, Any]] = []
     if completed_now:
@@ -616,8 +777,8 @@ async def create_planner_event(
     if not user_id:
         raise HTTPException(status_code=401)
     db = get_db_client(getattr(request.state, "access_token", None))
-    res = (
-        db.table("planner_events")
+    res = await asyncio.to_thread(
+        lambda: db.table("planner_events")
         .insert({
             "user_id": user_id,
             "title": payload.title.strip() or "Bloco",
@@ -631,6 +792,7 @@ async def create_planner_event(
         })
         .execute()
     )
+    invalidate_user_cache(user_id, {"planner_events"})
     r = res.data[0]
     return {
         "id": r["id"],
@@ -673,7 +835,10 @@ async def update_planner_event(
     if payload.notes is not None:
         patch["notes"] = payload.notes
 
-    res = db.table("planner_events").update(patch).eq("id", event_id).eq("user_id", user_id).execute()
+    res = await asyncio.to_thread(
+        lambda: db.table("planner_events").update(patch).eq("id", event_id).eq("user_id", user_id).execute()
+    )
+    invalidate_user_cache(user_id, {"planner_events"})
     if not res.data:
         return {}
     r = res.data[0]
@@ -699,7 +864,10 @@ async def delete_planner_event(
     if not user_id:
         raise HTTPException(status_code=401)
     db = get_db_client(getattr(request.state, "access_token", None))
-    db.table("planner_events").delete().eq("id", event_id).eq("user_id", user_id).execute()
+    await asyncio.to_thread(
+        lambda: db.table("planner_events").delete().eq("id", event_id).eq("user_id", user_id).execute()
+    )
+    invalidate_user_cache(user_id, {"planner_events"})
     return {"success": True}
 
 

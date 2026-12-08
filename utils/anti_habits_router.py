@@ -1,12 +1,15 @@
+import asyncio
 from typing import Any, Callable, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from utils.ascend_service import (
+    cached_get_anti_habits_snapshot,
     evaluate_and_unlock_anti_habit_badges,
     get_anti_habits_snapshot,
     get_db_client,
+    invalidate_user_cache,
 )
 
 
@@ -35,7 +38,7 @@ def create_anti_habits_router(get_auth_context: Callable[[Request], Any]) -> API
         if not auth:
             raise HTTPException(status_code=401, detail="Não autenticado.")
         db = get_db_client(auth.access_token)
-        return get_anti_habits_snapshot(db, auth.user_id)
+        return await asyncio.to_thread(cached_get_anti_habits_snapshot, db, auth.user_id)
 
     @router.post("/api/anti-habits")
     async def create_anti_habit(payload: AntiHabitCreate, auth=Depends(get_auth_context)):
@@ -43,25 +46,28 @@ def create_anti_habits_router(get_auth_context: Callable[[Request], Any]) -> API
             raise HTTPException(status_code=401, detail="Não autenticado.")
         db = get_db_client(auth.access_token)
 
-        existing = (
-            db.table("anti_habits")
-            .select("position")
-            .eq("user_id", auth.user_id)
-            .execute()
-        )
-        max_pos = max((int(r.get("position") or 0) for r in (existing.data or [])), default=-1)
+        def _create():
+            existing = (
+                db.table("anti_habits")
+                .select("position")
+                .eq("user_id", auth.user_id)
+                .execute()
+            )
+            max_pos = max((int(r.get("position") or 0) for r in (existing.data or [])), default=-1)
+            return (
+                db.table("anti_habits")
+                .insert({
+                    "user_id": auth.user_id,
+                    "name": payload.name.strip(),
+                    "emoji": payload.emoji or "🛡️",
+                    "color": payload.color or "#10b981",
+                    "position": max_pos + 1,
+                })
+                .execute()
+            )
 
-        res = (
-            db.table("anti_habits")
-            .insert({
-                "user_id": auth.user_id,
-                "name": payload.name.strip(),
-                "emoji": payload.emoji or "🛡️",
-                "color": payload.color or "#10b981",
-                "position": max_pos + 1,
-            })
-            .execute()
-        )
+        res = await asyncio.to_thread(_create)
+        invalidate_user_cache(auth.user_id, {"anti_habits"})
         row = res.data[0]
         return {
             "id": row["id"],
@@ -92,13 +98,14 @@ def create_anti_habits_router(get_auth_context: Callable[[Request], Any]) -> API
         if not patch:
             return {"success": True}
 
-        res = (
-            db.table("anti_habits")
+        res = await asyncio.to_thread(
+            lambda: db.table("anti_habits")
             .update(patch)
             .eq("id", anti_habit_id)
             .eq("user_id", auth.user_id)
             .execute()
         )
+        invalidate_user_cache(auth.user_id, {"anti_habits"})
         return res.data[0] if res.data else {"success": True}
 
     @router.delete("/api/anti-habits/{anti_habit_id}")
@@ -106,8 +113,13 @@ def create_anti_habits_router(get_auth_context: Callable[[Request], Any]) -> API
         if not auth:
             raise HTTPException(status_code=401, detail="Não autenticado.")
         db = get_db_client(auth.access_token)
-        db.table("anti_habit_logs").delete().eq("anti_habit_id", anti_habit_id).eq("user_id", auth.user_id).execute()
-        db.table("anti_habits").delete().eq("id", anti_habit_id).eq("user_id", auth.user_id).execute()
+
+        def _delete():
+            db.table("anti_habit_logs").delete().eq("anti_habit_id", anti_habit_id).eq("user_id", auth.user_id).execute()
+            db.table("anti_habits").delete().eq("id", anti_habit_id).eq("user_id", auth.user_id).execute()
+
+        await asyncio.to_thread(_delete)
+        invalidate_user_cache(auth.user_id, {"anti_habits"})
         return {"success": True}
 
     @router.post("/api/anti-habits/{anti_habit_id}/toggle")
@@ -121,46 +133,50 @@ def create_anti_habits_router(get_auth_context: Callable[[Request], Any]) -> API
         db = get_db_client(auth.access_token)
         date_str = payload.date[:10]
 
-        existing_res = (
-            db.table("anti_habit_logs")
-            .select("*")
-            .eq("user_id", auth.user_id)
-            .eq("anti_habit_id", anti_habit_id)
-            .eq("date", date_str)
-            .execute()
-        )
-        rows = existing_res.data or []
-        next_status: Optional[str] = payload.status
-
-        if rows:
-            primary = rows[0]
-            if primary.get("status") == payload.status:
-                # Toggle off -> neutral (delete all matching rows)
-                for row in rows:
-                    db.table("anti_habit_logs").delete().eq("id", row["id"]).eq("user_id", auth.user_id).execute()
-                next_status = None
-            else:
-                db.table("anti_habit_logs").update({"status": payload.status}).eq("id", primary["id"]).eq("user_id", auth.user_id).execute()
-                for dup in rows[1:]:
-                    db.table("anti_habit_logs").delete().eq("id", dup["id"]).eq("user_id", auth.user_id).execute()
-        else:
-            db.table("anti_habit_logs").insert({
-                "user_id": auth.user_id,
-                "anti_habit_id": anti_habit_id,
-                "date": date_str,
-                "status": payload.status,
-            }).execute()
-
-        snapshot = get_anti_habits_snapshot(db, auth.user_id)
-        unlocked = []
-        if next_status == "clean":
-            unlocked = evaluate_and_unlock_anti_habit_badges(
-                db, auth.user_id, snapshot["antiHabits"], snapshot["logs"]
+        def _mutate_and_snapshot():
+            existing_res = (
+                db.table("anti_habit_logs")
+                .select("*")
+                .eq("user_id", auth.user_id)
+                .eq("anti_habit_id", anti_habit_id)
+                .eq("date", date_str)
+                .execute()
             )
+            rows = existing_res.data or []
+            next_status: Optional[str] = payload.status
+
+            if rows:
+                primary = rows[0]
+                if primary.get("status") == payload.status:
+                    for row in rows:
+                        db.table("anti_habit_logs").delete().eq("id", row["id"]).eq("user_id", auth.user_id).execute()
+                    next_status = None
+                else:
+                    db.table("anti_habit_logs").update({"status": payload.status}).eq("id", primary["id"]).eq("user_id", auth.user_id).execute()
+                    for dup in rows[1:]:
+                        db.table("anti_habit_logs").delete().eq("id", dup["id"]).eq("user_id", auth.user_id).execute()
+            else:
+                db.table("anti_habit_logs").insert({
+                    "user_id": auth.user_id,
+                    "anti_habit_id": anti_habit_id,
+                    "date": date_str,
+                    "status": payload.status,
+                }).execute()
+
+            invalidate_user_cache(auth.user_id, {"anti_habits"})
+            snapshot = cached_get_anti_habits_snapshot(db, auth.user_id)
+            unlocked = []
+            if next_status == "clean":
+                unlocked = evaluate_and_unlock_anti_habit_badges(
+                    db, auth.user_id, snapshot["antiHabits"], snapshot["logs"]
+                )
+            return next_status, snapshot["logs"], unlocked
+
+        next_status, logs, unlocked = await asyncio.to_thread(_mutate_and_snapshot)
 
         return {
             "status": next_status,
-            "logs": snapshot["logs"],
+            "logs": logs,
             "unlockedBadges": unlocked,
         }
 

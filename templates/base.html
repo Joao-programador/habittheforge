@@ -18,26 +18,34 @@
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Hind:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
-
-    <!-- HTMX -->
-    <script src="https://unpkg.com/htmx.org@1.9.10"></script>
-
-    <!-- Alpine.js -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
-
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@latest"></script>
-
-    <!-- Chart.js (CDN) -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-    <!-- Three.js (CDN) -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 
     <!-- Tailwind CSS (CDN) -->
     <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Core Scripts (Deferred so HTML/paint is never blocked; execution order preserved) -->
+    <script defer src="https://unpkg.com/htmx.org@1.9.10"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.475.0/dist/umd/lucide.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.13.3/dist/cdn.min.js"></script>
+
+    <!-- Prefetch instantaneo ao iniciar o toque/clique nas abas -->
+    <script type="speculationrules">
+      {
+        "prefetch": [
+          {
+            "where": {
+              "and": [
+                { "href_matches": "/*" },
+                { "not": { "href_matches": "/logout" } },
+                { "not": { "href_matches": "/api/*" } }
+              ]
+            },
+            "eagerness": "conservative"
+          }
+        ]
+      }
+    </script>
 
     <script>
       tailwind.config = {
@@ -127,7 +135,8 @@
           @apply bg-background text-foreground antialiased;
           font-feature-settings: "ss01", "cv11";
           background-image: var(--gradient-hero);
-          background-attachment: fixed;
+          background-repeat: no-repeat;
+          background-size: 100% 560px;
           min-height: 100dvh;
           overscroll-behavior-y: contain;
         }
@@ -830,9 +839,15 @@
         antiHabits: {{ (anti_habits_init_json | default({'antiHabits': [], 'logs': [], 'presets': [], 'emojis': [], 'colors': []})) | tojson | safe }}
       };
     </script>
-    <script src="/static/js/ascend_shell.js"></script>
+    <script src="/static/js/ascend_shell.js?v={{ static_v | default('1') }}"></script>
     <script>
-      if (window.lucide) lucide.createIcons();
+      if (window.lucide) {
+        lucide.createIcons();
+      } else {
+        document.addEventListener('DOMContentLoaded', function() {
+          if (window.lucide) lucide.createIcons();
+        });
+      }
       document.body.addEventListener('htmx:afterSwap', function() {
         if (window.lucide) lucide.createIcons();
       });

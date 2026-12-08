@@ -1,9 +1,78 @@
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta, timezone
+import hashlib
 import json
 import os
-from datetime import date, datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional
+import threading
+import time
+from typing import Any, Callable, Dict, Iterable, List, Optional, TypeVar
 
 from supabase import Client, create_client
+
+T = TypeVar("T")
+
+_CLIENT_LOCK = threading.Lock()
+_SERVICE_CLIENT: Optional[Client] = None
+_SERVICE_CLIENT_URL: str = ""
+_SERVICE_CLIENT_KEY: str = ""
+_TOKEN_CLIENTS: "OrderedDict[str, tuple[float, Client]]" = OrderedDict()
+_MAX_CACHED_CLIENTS = 128
+_CLIENT_TTL_SECONDS = 600.0
+
+_DATA_CACHE_LOCK = threading.Lock()
+_USER_DATA_CACHE: "OrderedDict[tuple[str, str], tuple[float, Any]]" = OrderedDict()
+_MAX_DATA_CACHE_ENTRIES = 512
+_DEFAULT_DATA_TTL_SECONDS = 25.0
+
+_QUERY_POOL = ThreadPoolExecutor(max_workers=8)
+
+
+def _is_real_supabase_client(db: Any) -> bool:
+    return isinstance(db, Client)
+
+
+def get_cached_user_data(
+    db: Any,
+    user_id: str,
+    scope: str,
+    loader: Callable[[], T],
+    ttl: float = _DEFAULT_DATA_TTL_SECONDS,
+) -> T:
+    if not user_id or not _is_real_supabase_client(db):
+        return loader()
+
+    key = (user_id, scope)
+    now = time.monotonic()
+    with _DATA_CACHE_LOCK:
+        entry = _USER_DATA_CACHE.get(key)
+        if entry is not None:
+            expires_at, value = entry
+            if expires_at > now:
+                _USER_DATA_CACHE.move_to_end(key)
+                return value
+            _USER_DATA_CACHE.pop(key, None)
+
+    value = loader()
+    with _DATA_CACHE_LOCK:
+        _USER_DATA_CACHE[key] = (time.monotonic() + ttl, value)
+        _USER_DATA_CACHE.move_to_end(key)
+        while len(_USER_DATA_CACHE) > _MAX_DATA_CACHE_ENTRIES:
+            _USER_DATA_CACHE.popitem(last=False)
+    return value
+
+
+def invalidate_user_cache(user_id: str, scopes: Optional[Iterable[str]] = None) -> None:
+    if not user_id:
+        return
+    scope_set = set(scopes) if scopes is not None else None
+    with _DATA_CACHE_LOCK:
+        keys_to_remove = [
+            k for k in _USER_DATA_CACHE.keys()
+            if k[0] == user_id and (scope_set is None or k[1] in scope_set)
+        ]
+        for k in keys_to_remove:
+            _USER_DATA_CACHE.pop(k, None)
 
 
 # ---------------------------------------------------------------------------
@@ -40,19 +109,49 @@ def create_auth_client() -> Client:
 
 
 def get_db_client(access_token: Optional[str] = None) -> Client:
-    """Retorna cliente Supabase usando Service Role se presente, ou Anon + JWT do usuario (RLS)."""
+    """Retorna cliente Supabase reutilizavel usando Service Role se presente, ou Anon + JWT do usuario (RLS)."""
+    global _SERVICE_CLIENT, _SERVICE_CLIENT_URL, _SERVICE_CLIENT_KEY
+
     url = get_supabase_url()
     service_key = get_supabase_service_key()
     if service_key:
-        return create_client(url, service_key)
+        with _CLIENT_LOCK:
+            if (
+                _SERVICE_CLIENT is None
+                or _SERVICE_CLIENT_URL != url
+                or _SERVICE_CLIENT_KEY != service_key
+            ):
+                _SERVICE_CLIENT = create_client(url, service_key)
+                _SERVICE_CLIENT_URL = url
+                _SERVICE_CLIENT_KEY = service_key
+            return _SERVICE_CLIENT
 
     anon_key = get_supabase_anon_key()
     if not url or not anon_key:
         raise RuntimeError("Credenciais Supabase ausentes.")
-    client = create_client(url, anon_key)
-    if access_token:
-        client.postgrest.auth(access_token)
-    return client
+
+    token_str = access_token or ""
+    token_hash = hashlib.sha256(f"{url}|{anon_key}|{token_str}".encode("utf-8")).hexdigest()
+    now = time.monotonic()
+
+    with _CLIENT_LOCK:
+        cached = _TOKEN_CLIENTS.get(token_hash)
+        if cached is not None:
+            expires_at, client = cached
+            if expires_at > now:
+                _TOKEN_CLIENTS.move_to_end(token_hash)
+                return client
+            _TOKEN_CLIENTS.pop(token_hash, None)
+
+        client = create_client(url, anon_key)
+        if token_str:
+            client.postgrest.auth(token_str)
+
+        _TOKEN_CLIENTS[token_hash] = (now + _CLIENT_TTL_SECONDS, client)
+        _TOKEN_CLIENTS.move_to_end(token_hash)
+        while len(_TOKEN_CLIENTS) > _MAX_CACHED_CLIENTS:
+            _TOKEN_CLIENTS.popitem(last=False)
+        return client
 
 
 # ---------------------------------------------------------------------------
@@ -324,6 +423,8 @@ def _unlock_badges_batch(
         except Exception:
             # Ignore unique conflicts or missing permissions gracefully
             pass
+    if unlocked_now:
+        invalidate_user_cache(user_id, {"badges"})
     return unlocked_now
 
 
@@ -336,7 +437,7 @@ def evaluate_and_unlock_habit_badges(
     if not habits or not completions:
         return []
 
-    existing_rows = get_user_badges(db, user_id)
+    existing_rows = cached_get_user_badges(db, user_id)
     unlocked_keys = {b["badge_key"] for b in existing_rows}
     candidates: List[str] = []
 
@@ -502,8 +603,8 @@ def compute_wojak_summary(
 # ---------------------------------------------------------------------------
 
 def get_anti_habits_snapshot(db: Client, user_id: str) -> Dict[str, Any]:
-    try:
-        habits_res = (
+    def _load_anti_habits():
+        return (
             db.table("anti_habits")
             .select("*")
             .eq("user_id", user_id)
@@ -511,13 +612,21 @@ def get_anti_habits_snapshot(db: Client, user_id: str) -> Dict[str, Any]:
             .order("created_at")
             .execute()
         )
-        logs_res = (
+
+    def _load_anti_logs():
+        return (
             db.table("anti_habit_logs")
             .select("*")
             .eq("user_id", user_id)
             .order("date", desc=True)
             .execute()
         )
+
+    try:
+        f_habits = _QUERY_POOL.submit(_load_anti_habits)
+        f_logs = _QUERY_POOL.submit(_load_anti_logs)
+        habits_res = f_habits.result()
+        logs_res = f_logs.result()
     except Exception:
         return {
             "antiHabits": [],
@@ -590,7 +699,7 @@ def evaluate_and_unlock_anti_habit_badges(
     anti_habits: List[Dict[str, Any]],
     logs: List[Dict[str, Any]],
 ) -> List[Dict[str, Any]]:
-    existing_rows = get_user_badges(db, user_id)
+    existing_rows = cached_get_user_badges(db, user_id)
     unlocked_keys = {b["badge_key"] for b in existing_rows}
     candidates: List[str] = []
 
@@ -613,8 +722,16 @@ def evaluate_and_unlock_anti_habit_badges(
 
 
 # ---------------------------------------------------------------------------
-# Planner Events Query
+# Planner Events & Todos Queries + Cached Wrappers
 # ---------------------------------------------------------------------------
+
+def get_user_todos(db: Client, user_id: str) -> List[Dict[str, Any]]:
+    try:
+        res = db.table("todos").select("*").eq("user_id", user_id).execute()
+        return list(res.data or [])
+    except Exception:
+        return []
+
 
 def get_user_planner_events(db: Client, user_id: str) -> List[Dict[str, Any]]:
     try:
@@ -642,3 +759,27 @@ def get_user_planner_events(db: Client, user_id: str) -> List[Dict[str, Any]]:
         ]
     except Exception:
         return []
+
+
+def cached_get_user_habits(db: Client, user_id: str) -> List[Dict[str, Any]]:
+    return get_cached_user_data(db, user_id, "habits", lambda: get_user_habits(db, user_id))
+
+
+def cached_get_user_completions(db: Client, user_id: str) -> List[Dict[str, Any]]:
+    return get_cached_user_data(db, user_id, "completions", lambda: get_user_completions(db, user_id))
+
+
+def cached_get_user_badges(db: Client, user_id: str) -> List[Dict[str, Any]]:
+    return get_cached_user_data(db, user_id, "badges", lambda: get_user_badges(db, user_id))
+
+
+def cached_get_user_todos(db: Client, user_id: str) -> List[Dict[str, Any]]:
+    return get_cached_user_data(db, user_id, "todos", lambda: get_user_todos(db, user_id))
+
+
+def cached_get_user_planner_events(db: Client, user_id: str) -> List[Dict[str, Any]]:
+    return get_cached_user_data(db, user_id, "planner_events", lambda: get_user_planner_events(db, user_id))
+
+
+def cached_get_anti_habits_snapshot(db: Client, user_id: str) -> Dict[str, Any]:
+    return get_cached_user_data(db, user_id, "anti_habits", lambda: get_anti_habits_snapshot(db, user_id))

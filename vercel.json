@@ -5,7 +5,7 @@
       "src": "api/index.py",
       "use": "@vercel/python",
       "config": {
-        "excludeFiles": "{src,public,node_modules,venv,.venv,__pycache__,test_*.py}/**"
+        "excludeFiles": "{src/**,public/**,node_modules/**,venv/**,.venv/**,__pycache__/**,test_*.py,static/assets/*.blend,static/assets/*.mp4}"
       }
     }
   ],
