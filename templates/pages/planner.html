@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block content %}
-<div x-data="planner()" x-init="init()" class="space-y-5">
+<div x-data="plannerData()" x-init="init()" class="space-y-5">
   <div class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h1 class="font-display text-3xl tracking-tight">Planner</h1>
@@ -209,7 +209,7 @@
   </div>
 
   <!-- Event Dialog -->
-  <div x-show="dialogOpen" style="display: none;" class="fixed inset-0 z-50 flex items-center justify-center">
+  <div x-show="dialogOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center">
       <div class="fixed inset-0 bg-background/80 backdrop-blur-sm" @click="dialogOpen = false"></div>
       <div class="fixed z-50 grid w-full max-w-lg scale-100 gap-4 border bg-background p-6 opacity-100 shadow-lg sm:rounded-lg">
           <div class="flex flex-col space-y-1.5 text-center sm:text-left">
@@ -222,6 +222,16 @@
               </div>
               <div class="grid grid-cols-2 gap-4">
                  <div class="grid gap-2">
+                    <label class="text-sm font-medium leading-none">Data</label>
+                    <input type="date" x-model="draft.date" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                 </div>
+                 <div class="grid gap-2">
+                    <label class="text-sm font-medium leading-none">Duração (min)</label>
+                    <input type="number" min="15" step="15" x-model.number="draft.durationMinutes" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
+                 </div>
+              </div>
+              <div class="grid grid-cols-2 gap-4">
+                 <div class="grid gap-2">
                     <label class="text-sm font-medium leading-none">Emoji</label>
                     <input type="text" x-model="draft.emoji" class="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm">
                  </div>
@@ -231,25 +241,29 @@
                  </div>
               </div>
           </div>
-          <div class="flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2">
-              <button @click="dialogOpen = false" class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 mt-2 sm:mt-0">Cancelar</button>
-              <button @click="handleSave()" class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2">Salvar</button>
+          <div class="flex flex-col-reverse sm:flex-row sm:justify-between sm:items-center gap-2">
+              <div>
+                <button type="button" x-show="draft?.id" @click="handleDelete()" class="inline-flex items-center justify-center rounded-md text-sm font-medium h-10 px-4 py-2 bg-destructive/15 text-destructive hover:bg-destructive hover:text-white transition-colors">Excluir</button>
+              </div>
+              <div class="flex flex-col-reverse sm:flex-row sm:space-x-2">
+                <button @click="dialogOpen = false" class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 mt-2 sm:mt-0">Cancelar</button>
+                <button @click="handleSave()" class="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2">Salvar</button>
+              </div>
           </div>
       </div>
   </div>
 </div>
 
 <script>
-function planner() {
-  return {
+(window.__ascendRegisterData || function (n, f) { document.addEventListener('alpine:init', function () { Alpine.data(n, f); }); })('plannerData', () => ({
     view: 'week',
     cursor: new Date(),
     dialogOpen: false,
     draft: {},
-    events: [], // Fetch or set via Alpine
-    habits: [], // Fetch or set via Alpine
-    completedHabits: {}, // Track habit completion
-    
+    events: {{ (events_json | default([])) | tojson | safe }},
+    habits: {{ (habits_json | default([])) | tojson | safe }},
+    completions: {{ (completions_json | default([])) | tojson | safe }},
+
     init() {
       if (typeof lucide !== 'undefined') {
         lucide.createIcons();
@@ -259,32 +273,33 @@ function planner() {
           if (typeof lucide !== 'undefined') lucide.createIcons();
         });
       });
-      // Placeholder data
-      this.events = [
-          { id: '1', title: 'Reunião', emoji: '📅', color: '#3b82f6', date: new Date().toISOString().split('T')[0], startMinutes: 600, durationMinutes: 60 },
-          { id: '2', title: 'Leitura', emoji: '📚', color: '#10b981', date: new Date().toISOString().split('T')[0], startMinutes: 480, durationMinutes: 30, habit_id: '1' }
-      ];
-      this.habits = [
-          { id: '1', name: 'Leitura', emoji: '📚', color: '#10b981' },
-          { id: '2', name: 'Exercício', emoji: '💪', color: '#f59e0b' }
-      ];
     },
-    
+
     isHabitCompleted(habitId, d) {
         if (!habitId) return false;
         const dateStr = typeof d === 'string' ? d : `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-        return !!this.completedHabits[`${habitId}_${dateStr}`];
+        return this.completions.some(c => c.habit_id === habitId && c.date === dateStr);
     },
-    
-    toggleHabit(habitId, d) {
+
+    async toggleHabit(habitId, d) {
         if (!habitId) return;
         const dateStr = typeof d === 'string' ? d : `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-        const key = `${habitId}_${dateStr}`;
-        if (this.completedHabits[key]) {
-            delete this.completedHabits[key];
-        } else {
-            this.completedHabits[key] = true;
-        }
+        const idx = this.completions.findIndex(c => c.habit_id === habitId && c.date === dateStr);
+        if (idx !== -1) this.completions.splice(idx, 1);
+        else this.completions.push({ id: `tmp_${Date.now()}`, habit_id: habitId, date: dateStr });
+
+        try {
+          const res = await fetch('/api/completions/toggle', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ habit_id: habitId, date: dateStr }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.completions)) this.completions = data.completions;
+            if (data.wojak && window.Alpine && Alpine.store('ascend')) Alpine.store('ascend').setWojak(data.wojak);
+          }
+        } catch (err) {}
         if (typeof lucide !== 'undefined') {
             this.$nextTick(() => lucide.createIcons());
         }
@@ -419,17 +434,43 @@ function planner() {
        }
     },
     
-    handleSave() {
+    async handleSave() {
+       if (!this.draft.title || !this.draft.title.trim()) return;
        if (this.draft.id) {
-           const idx = this.events.findIndex(e => e.id === this.draft.id);
-           if (idx !== -1) this.events[idx] = this.draft;
+           const res = await fetch(`/api/planner/events/${this.draft.id}`, {
+             method: 'PUT',
+             headers: { 'Content-Type': 'application/json' },
+             body: JSON.stringify(this.draft),
+           });
+           if (res.ok) {
+             const updated = await res.json();
+             const idx = this.events.findIndex(e => e.id === this.draft.id);
+             if (idx !== -1) this.events[idx] = updated;
+           }
        } else {
-           this.draft.id = String(Date.now());
-           this.events.push(this.draft);
+           const res = await fetch('/api/planner/events', {
+             method: 'POST',
+             headers: { 'Content-Type': 'application/json' },
+             body: JSON.stringify(this.draft),
+           });
+           if (res.ok) {
+             const created = await res.json();
+             this.events.push(created);
+           }
+       }
+       this.dialogOpen = false;
+       this.$nextTick(() => { if (typeof lucide !== 'undefined') lucide.createIcons(); });
+    },
+
+    async handleDelete() {
+       if (!this.draft?.id) return;
+       const id = this.draft.id;
+       const res = await fetch(`/api/planner/events/${id}`, { method: 'DELETE' });
+       if (res.ok) {
+         this.events = this.events.filter(e => e.id !== id);
        }
        this.dialogOpen = false;
     }
-  }
-}
+  }));
 </script>
 {% endblock %}
